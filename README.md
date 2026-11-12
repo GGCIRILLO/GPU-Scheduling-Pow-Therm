@@ -142,7 +142,7 @@ Ensure the GPU is at or below the idle baseline temperature:
 - [x] **M1: Telemetry & Calibration** (NVML background sampler `telemetry/logger.py`, energy integration `telemetry/energy.py`, throttle decoder `telemetry/throttle.py`, optional CPU telemetry `telemetry/cpu_telemetry.py`, stress kernels `engine/kernels/stress_*.cu`, calibration script `scripts/calibrate.py`, Python cooldown `scripts/cooldown.py`; real GPU calibration run deferred until professor's machine is available)
 - [~] **M2: Base Inference Engine** (CUDA kernels + CPU reference backend, KV cache, tokenizer bridge; CPU path validated against PyTorch, CUDA validation pending on GPU — see [`docs/engine.md`](docs/engine.md))
 - [ ] **M3: Multi-Request Step Execution** (Interleaved prefill/decode stepping, request state tracking)
-- [ ] **M4: Scheduling Policies** (Pluggable interface with FIFO, Round Robin, CFS, and EEVDF implementations)
+- [x] **M4: Scheduling Policies** (Pluggable interface with FIFO, Round Robin, CFS-like, and EEVDF; decision log; unit tests — see [`docs/policies.md`](docs/policies.md))
 - [ ] **M5: Workload Generator & Experiment Harness** (Reproducible synthetic arrival traces, benchmark matrix execution)
 - [ ] **M6: Analysis & Visualization** (Metric aggregation, power/thermal time-series plots, statistical testing)
 - [ ] **M7: Optimizations & Extensions (Optional)** (Tiled matmul, stream priorities, fused attention, adaptive thermal controls)

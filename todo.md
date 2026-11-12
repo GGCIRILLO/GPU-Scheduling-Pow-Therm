@@ -13,11 +13,13 @@ Living task tracker. Update it at the end of every work session.
 
 ## RESUME HERE
 
-- **Current milestone:** M2 (Base inference engine)
-- **Current task:** T2.2 Tokenizer bridge, then T2.3 CUDA utilities
-- **Last session:** 2026-11-12 — completed T2.1: `scripts/export_weights.py` and `tests/test_export_weights.py` (66 total tests passing).
-- **Next action:** Implement T2.2 (tokenizer bridge in Python) and T2.3 (`engine/include/cuda_utils.h`)
-- **Blockers:** Access to professor's RTX 4070 pending; dev continues locally on Mac (CPU/numerical verification)
+- **Current milestone:** M2 code complete (CUDA validation pending on GPU); M4 done (policies + tests); next M3.
+- **Last session:** 2026-11-12 (branch `m2-dev`):
+  - M2: engine with `Backend` interface (CPU reference + CUDA), all kernels, forward pass, KV cache, tokenizer bridge, `llm` / `llm_ops` CLIs. CPU backend: 35 operator tests + 13 end-to-end tests vs PyTorch/HF pass; stories110M 20/20 prompts PASS (`docs/validation_cpu.md`). CUDA: compiles with nvcc 13.5 for sm_89 and links; not executed yet (no GPU).
+  - M4: FIFO, RR, CFS-like, EEVDF + decision log + simulator; 25 C++ tests pass.
+- **Next action (on the GPU):** `cmake -S . -B build -DCMAKE_CUDA_ARCHITECTURES=89 && cmake --build build -j && ENGINE_BUILD_DIR=build pytest -q && python scripts/validate_e2e.py --weights results/weights/stories110M.bin --engine build/engine/llm --backend cuda --env final`
+- **Next action (no GPU needed):** M3 — `Request` + KV cache manager + step API + dispatcher using `sched::Policy` and `DecisionLog`.
+- **Blockers:** access to the professor's RTX 4070 pending.
 - **Environment status:** local GPU? [ ] (Mac) / cloud GPU? [ ] (deferred) / final machine? [x] RTX 4070 (Ada, CC 8.9, 12 GB), access pending
 
 ---
@@ -28,9 +30,9 @@ Living task tracker. Update it at the end of every work session.
 | --- | -------------------------------------- | ------ | ----------------------- |
 | M0  | Structure and environment              | [~]    | no                      |
 | M1  | Telemetry and calibration              | [~]    | prototype no, final yes |
-| M2  | Base inference engine                  | [ ]    | no                      |
+| M2  | Base inference engine                  | [~]    | no                      |
 | M3  | Multi-request step execution           | [ ]    | no                      |
-| M4  | Scheduling policies                    | [ ]    | no                      |
+| M4  | Scheduling policies                    | [x]    | no                      |
 | M5  | Workload and harness                   | [ ]    | run: yes                |
 | M6  | Analysis                               | [ ]    | data: yes               |
 | M7  | Optimization and extensions (optional) | [ ]    | partly                  |
@@ -160,17 +162,20 @@ Core path: M0 -> M6. If M2 blocks, use PyTorch as a temporary engine so M3-M6 ca
 
 ## M4 — Scheduling policies
 
-- [ ] **T4.1 Policy interface** (`scheduler/policy.h`)
+- [x] **T4.1 Policy interface** (`scheduler/include/policy.h`)
   - `on_arrival`, `pick_next`, `on_step_done`, `on_complete`; plus a factory by name from `config.yaml`.
-- [ ] **T4.2 FIFO** — no preemption, runs a request to completion.
-- [ ] **T4.3 Round Robin** — configurable quantum in tokens.
-- [ ] **T4.4 CFS-like** — weighted vruntime (`vruntime += tokens/weight`), pick minimum; handle new arrivals (min_vruntime placement).
-- [ ] **T4.5 EEVDF** — virtual time, per-request lag, eligibility (lag >= 0), virtual deadline = vruntime + slice/weight, pick eligible with earliest deadline.
-- [ ] **T4.6 Unit tests on synthetic queues** (`tests/test_policies.py` or C++)
+  - Done 2026-11-12: `Policy`, `Request`, `PolicyConfig`, `make_policy()`; C++17 static library `scheduler`.
+- [x] **T4.2 FIFO** — no preemption, runs a request to completion. (`fifo.h/.cpp`)
+- [x] **T4.3 Round Robin** — configurable quantum in tokens. (`rr.h/.cpp`)
+- [x] **T4.4 CFS-like** — weighted vruntime (`vruntime += tokens/weight`), pick minimum; handle new arrivals (min_vruntime placement). (`cfs.h/.cpp`, plus min granularity / sched latency preemption rule)
+- [x] **T4.5 EEVDF** — virtual time, per-request lag, eligibility (lag >= 0), virtual deadline = vruntime + slice/weight, pick eligible with earliest deadline. (`eevdf.h/.cpp`, run-to-parity option)
+- [x] **T4.6 Unit tests on synthetic queues** (`scheduler/tests/`, deterministic simulator `scheduler/include/sim.h`)
   - Expected service order for each policy on hand-computed cases; no starvation; weighted share approximates weights.
-- [ ] **T4.7 Decision log**
+  - Done 2026-11-12: 25 tests pass (ctest + `tests/test_scheduler_cpp.py`).
+- [~] **T4.7 Decision log**
   - Every decision logged: time, chosen request, policy state, queue length. Output CSV in `results/raw/`.
-- [ ] **T4.8 Document the policies** in `docs/policies.md` (and state they are request-level re-implementations, not the kernel schedulers).
+  - Status: `DecisionLog` (`scheduler/include/decision_log.h`) done and tested; wiring into the real dispatcher is part of M3 (T3.4).
+- [x] **T4.8 Document the policies** in `docs/policies.md` (and state they are request-level re-implementations, not the kernel schedulers).
 
 ---
 
