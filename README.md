@@ -139,7 +139,7 @@ Ensure the GPU is at or below the idle baseline temperature:
 ## 🗺️ Roadmap & Milestones
 
 - [x] **M0: Project Structure & Environment** (Directory layout, config, verification scripts, CMake skeleton)
-- [ ] **M1: Telemetry & Calibration** (NVML background sampler, energy integration, throttle reason tracking)
+- [x] **M1: Telemetry & Calibration** (NVML background sampler `telemetry/logger.py`, energy integration `telemetry/energy.py`, throttle decoder `telemetry/throttle.py`, optional CPU telemetry `telemetry/cpu_telemetry.py`, stress kernels `engine/kernels/stress_*.cu`, calibration script `scripts/calibrate.py`, Python cooldown `scripts/cooldown.py`; real GPU calibration run deferred until professor's machine is available)
 - [ ] **M2: Base Inference Engine** (Custom CUDA kernels for FP32 matmul, attention, KV cache, numerical validation against PyTorch)
 - [ ] **M3: Multi-Request Step Execution** (Interleaved prefill/decode stepping, request state tracking)
 - [ ] **M4: Scheduling Policies** (Pluggable interface with FIFO, Round Robin, CFS, and EEVDF implementations)

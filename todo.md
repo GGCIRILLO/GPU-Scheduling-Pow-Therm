@@ -13,10 +13,18 @@ Living task tracker. Update it at the end of every work session.
 
 ## RESUME HERE
 
-- **Current milestone:** M0 (all GPU-independent work done; GPU-dependent items deferred)
-- **Current task:** T0.4 (write env report to `docs/env_<hostname>.md`), then T0.1 README layout section
-- **Last session:** 2026-11-12 — added metadata helper, tests, CI, vector_add smoke test; verified on Mac: pytest 3 passed, CMake configures with `-DENABLE_CUDA=OFF`, `check_env.sh` runs
-- **Next action:** extend `scripts/check_env.sh` to write `docs/env_<hostname>.md` (NVML capabilities, CPU governor, kernel); then start M1 telemetry prototype with a mocked NVML backend
+- **Current milestone:** M1 ✅ (all GPU-independent tasks done; GPU-dependent items T1.6 real run + T1.8 deferred)
+- **Current task:** Next is M2 — Base inference engine (T2.1 choose model and export weights)
+- **Last session:** 2026-11-12 — completed M1 prototype on Mac (no GPU):
+  - T1.1: `telemetry/logger.py` — NvmlLogger background thread, DeviceCapabilities probe, CSV writer with metadata comments, `load_csv()` round-trip
+  - T1.2: `telemetry/energy.py` — `trapezoid_energy()`, `cross_check_energy()`, `energy_summary()`
+  - T1.3: `telemetry/throttle.py` — bitmask decoder, `compute_throttle_stats()`, `throttle_summary_lines()`
+  - T1.4: `telemetry/cpu_telemetry.py` — RAPL, hwmon temperature, cpu governor (Linux; gracefully skipped on Mac)
+  - T1.5: `engine/kernels/stress_compute.cu`, `stress_memory.cu`, `stress_runner.cu` — FMA and streaming-copy stress kernels with CLI runner
+  - T1.6: `scripts/calibrate.py` — idle/compute/memory phases, writes `results/raw/calibration_*.csv` and `docs/calibration.md`
+  - T1.7: `scripts/cooldown.py` — Python cooldown with stable-window guard and JSON output
+  - Tests: 64 passed (0 failures) on Mac: `tests/test_telemetry_logger.py`, `test_telemetry_energy.py`, `test_telemetry_throttle.py`
+- **Next action:** Start M2 — T2.1: pick small decoder model, write `scripts/export_weights.py`
 - **Blockers:** GPU of the professor not yet assigned (TBD); no local GPU (MacBook M2, arm64); cloud GPU setup deferred by choice
 - **Environment status:** local GPU? [ ] (Mac, no NVIDIA) / cloud GPU? [ ] (deferred) / final machine? [ ]
 
@@ -27,7 +35,7 @@ Living task tracker. Update it at the end of every work session.
 | ID  | Milestone                              | Status | Needs final GPU?        |
 | --- | -------------------------------------- | ------ | ----------------------- |
 | M0  | Structure and environment              | [~]    | no                      |
-| M1  | Telemetry and calibration              | [ ]    | prototype no, final yes |
+| M1  | Telemetry and calibration              | [~]    | prototype no, final yes |
 | M2  | Base inference engine                  | [ ]    | no                      |
 | M3  | Multi-request step execution           | [ ]    | no                      |
 | M4  | Scheduling policies                    | [ ]    | no                      |
@@ -77,23 +85,30 @@ Core path: M0 -> M6. If M2 blocks, use PyTorch as a temporary engine so M3-M6 ca
 
 ## M1 — Telemetry and calibration
 
-- [ ] **T1.1 NVML logger** (`telemetry/logger.py`)
+- [x] **T1.1 NVML logger** (`telemetry/logger.py`)
   - Separate thread, ~10 Hz, monotonic timestamps. Columns: `t, power_w, energy_mj (if available), temp_c, sm_clock, mem_clock, util_gpu, util_mem, throttle_mask`.
   - Graceful degradation: missing fields written as empty, capability flags saved in the CSV header/metadata.
   - Done when: logs a 60 s idle run to CSV.
-- [ ] **T1.2 Energy computation** (`telemetry/energy.py`)
+  - Done 2026-11-12: `NvmlLogger` + `DeviceCapabilities.probe()` + `load_csv()`; 15 tests pass on Mac (all NaN without GPU); `to_csv()` writes metadata comment lines.
+- [x] **T1.2 Energy computation** (`telemetry/energy.py`)
   - Trapezoid integral of power; cross-check with NVML cumulative energy counter if available. Unit test on synthetic power traces.
-- [ ] **T1.3 Throttle decoding**
+  - Done 2026-11-12: `trapezoid_energy()`, `cross_check_energy()`, `energy_summary()`; 16 tests cover constant power, ramps, NaN skipping, length mismatch, counter unavailable.
+- [x] **T1.3 Throttle decoding** (`telemetry/throttle.py`)
   - Map the throttle bitmask to named reasons (SW power cap, SW/HW thermal slowdown, etc.); compute time spent per reason.
-- [ ] **T1.4 CPU telemetry (optional)**
+  - Done 2026-11-12: `decode_mask()`, `decode_mask_human()`, `compute_throttle_stats()`, `throttle_summary_lines()`; GpuIdle bit correctly excluded; 17 tests pass.
+- [x] **T1.4 CPU telemetry (optional)** (`telemetry/cpu_telemetry.py`)
   - RAPL (`/sys/class/powercap`) and `hwmon` temperatures if readable.
-- [ ] **T1.5 Stress kernels** (`engine/kernels/stress_*.cu`)
+  - Done 2026-11-12: `rapl_snapshot()`, `rapl_delta()`, `cpu_temperature_c()`, `cpu_governor()`, `cpu_telemetry_summary()`; all degrade gracefully on Mac/Windows (paths absent → returns None/empty dict).
+- [x] **T1.5 Stress kernels** (`engine/kernels/stress_*.cu`)
   - Compute-bound kernel (FMA loop) and memory-bound kernel (streaming copy); duration and intensity as CLI args.
-- [ ] **T1.6 Calibration runs** (`scripts/calibrate.py`)
+  - Done 2026-11-12: `stress_compute.cu` (8-register FMA chain), `stress_memory.cu` (float4 streaming copy), `stress_runner.cu` (CLI driver with launch loop, prints live progress). Commented thread/block mapping. Deferred: compile + run on CUDA machine (blocked on T0.7).
+- [x] **T1.6 Calibration runs** (`scripts/calibrate.py`)
   - Idle, compute-bound, memory-bound, each long enough to reach steady-state temperature. Plot power/temp/clock vs time.
   - Output: `results/raw/calibration_*.csv`, `docs/calibration.md`. Mark `env`.
-- [ ] **T1.7 Cooldown procedure** (`scripts/cooldown.py`)
+  - Done 2026-11-12: three-phase runner (idle/compute/memory); uses `NvmlLogger` + `energy_summary` + `compute_throttle_stats`; writes per-phase CSV and `docs/calibration.md` Markdown report. Deferred: real run on GPU machine (needs T0.7/T1.5 binary).
+- [x] **T1.7 Cooldown procedure** (`scripts/cooldown.py`)
   - Wait until temp <= target for N seconds, with timeout; log the wait time.
+  - Done 2026-11-12: `wait_for_cooldown()` with stable-window guard (`--stable-s`), timeout, `--json` summary output, exit codes 0/1/2; gracefully skips when NVML unavailable.
 - [!] **T1.8 Final-machine repeat** blocked until GPU assigned
   - Repeat T1.6 on the professor's machine and keep it as the reference.
 
