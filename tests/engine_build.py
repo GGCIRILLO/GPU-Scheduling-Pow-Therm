@@ -32,7 +32,7 @@ def build_dir() -> Path:
                           "-DCMAKE_BUILD_TYPE=Release"], capture_output=True, text=True)
     if cfg.returncode != 0:
         pytest.fail(f"cmake configure failed:\n{cfg.stdout}\n{cfg.stderr}")
-    bld = subprocess.run(["cmake", "--build", str(d), "-j", "--target", "llm", "llm_ops"],
+    bld = subprocess.run(["cmake", "--build", str(d), "-j", "--target", "llm", "llm_ops", "test_policies"],
                          capture_output=True, text=True)
     if bld.returncode != 0:
         pytest.fail(f"cmake build failed:\n{bld.stdout}\n{bld.stderr}")

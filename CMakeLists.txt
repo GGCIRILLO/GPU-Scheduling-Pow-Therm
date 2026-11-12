@@ -38,4 +38,4 @@ endif()
 enable_testing()
 
 add_subdirectory(engine)
-# add_subdirectory(scheduler)  # added in M4
+add_subdirectory(scheduler)
