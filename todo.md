@@ -12,12 +12,12 @@ Living task tracker. Update it at the end of every work session.
 
 ## RESUME HERE
 
-- **Current milestone:** M0
-- **Current task:** T0.1 (verify repo layout)
-- **Last session:** YYYY-MM-DD — what was done
-- **Next action:** one concrete command or file to open
-- **Blockers:** GPU of the professor not yet assigned (TBD)
-- **Environment status:** local GPU? [ ] / cloud GPU? [ ] / final machine? [ ]
+- **Current milestone:** M0 (all GPU-independent work done; GPU-dependent items deferred)
+- **Current task:** T0.4 (write env report to `docs/env_<hostname>.md`), then T0.1 README layout section
+- **Last session:** 2026-11-12 — added metadata helper, tests, CI, vector_add smoke test; verified on Mac: pytest 3 passed, CMake configures with `-DENABLE_CUDA=OFF`, `check_env.sh` runs
+- **Next action:** extend `scripts/check_env.sh` to write `docs/env_<hostname>.md` (NVML capabilities, CPU governor, kernel); then start M1 telemetry prototype with a mocked NVML backend
+- **Blockers:** GPU of the professor not yet assigned (TBD); no local GPU (MacBook M2, arm64); cloud GPU setup deferred by choice
+- **Environment status:** local GPU? [ ] (Mac, no NVIDIA) / cloud GPU? [ ] (deferred) / final machine? [ ]
 
 ---
 
@@ -25,7 +25,7 @@ Living task tracker. Update it at the end of every work session.
 
 | ID | Milestone | Status | Needs final GPU? |
 |----|-----------|--------|------------------|
-| M0 | Structure and environment | [ ] | no |
+| M0 | Structure and environment | [~] | no |
 | M1 | Telemetry and calibration | [ ] | prototype no, final yes |
 | M2 | Base inference engine | [ ] | no |
 | M3 | Multi-request step execution | [ ] | no |
@@ -41,29 +41,36 @@ Core path: M0 -> M6. If M2 blocks, use PyTorch as a temporary engine so M3-M6 ca
 
 ## M0 — Structure and environment
 
-- [ ] **T0.1 Verify repository layout**
+- [~] **T0.1 Verify repository layout**
   - Check dirs: `engine/ scheduler/ telemetry/ workload/ harness/ analysis/ tests/ docs/ results/ scripts/`; add `results/raw/` and `results/figures/` with `.gitkeep`.
   - Output: layout matches `AGENTS.md`. Done when: `git status` clean and layout documented in `README.md`.
-- [ ] **T0.2 CUDA/C++ toolchain**
+  - Status: dirs and `.gitkeep` files present (2026-11-12). Remaining: document layout in `README.md`.
+- [~] **T0.2 CUDA/C++ toolchain**
   - Install CMake, a C++17 compiler, CUDA Toolkit (`nvcc`), Nsight (`nsys`, `ncu`) if available.
   - Make `CMAKE_CUDA_ARCHITECTURES` a configurable cache variable (no hardcoded `sm_XX`).
   - Output: `CMakeLists.txt`, `engine/CMakeLists.txt`. Done when: a hello-world kernel (`vector_add`) compiles and runs.
-- [ ] **T0.3 Python environment**
+  - Status: CMake 4.4.5 + AppleClang OK on Mac; CMake configures with `-DENABLE_CUDA=OFF`; arch is a cache variable; `vector_add` written (`engine/src/vector_add_main.cu`). Remaining: compile and run `vector_add` on a CUDA machine (deferred, see T0.7).
+- [~] **T0.3 Python environment**
   - Create venv/uv; install `requirements.txt` (numpy, pandas, matplotlib, pynvml/nvidia-ml-py, pytest, torch, transformers).
   - Done when: `python -c "import pynvml, torch, pandas"` succeeds.
-- [ ] **T0.4 `scripts/check_env.sh`**
+  - Status: venv on Mac (Python 3.14.4); numpy, pandas, matplotlib, pyyaml, pytest, nvidia-ml-py installed. Remaining: `torch` and `transformers` not installed (commented in `requirements.txt`); install them before M2 numerical tests.
+- [~] **T0.4 `scripts/check_env.sh`**
   - Print driver, CUDA version, GPU name, compute capability, memory, NVML availability, CPU governor, kernel version.
   - Probe NVML capabilities: power, energy counter, throttle reasons, power-limit control. Write a report to `docs/env_<hostname>.md`.
   - Done when: it runs on both local and cloud environment and never crashes on missing features.
-- [ ] **T0.5 Config and metadata**
+  - Status: runs on Mac without crashing (no GPU: prints warnings). Remaining: compute capability, CPU governor, kernel, NVML capability probe, `docs/env_<hostname>.md` output; run on cloud.
+- [x] **T0.5 Config and metadata**
   - Review `config.yaml` (model, seed, quantum, policies, workloads, repetitions, cooldown temperature, sampling rate).
   - Add a helper that computes a config hash and the git commit.
   - Done when: a Python function returns `{config_hash, git_commit, hostname, gpu_name}`.
-- [ ] **T0.6 Testing and CI basics**
+  - Done 2026-11-12: `harness/metadata.py::collect_metadata()`; `gpu_name` is `"none"` without NVML; covered by `tests/test_metadata.py`.
+- [x] **T0.6 Testing and CI basics**
   - `pytest` runs (even with 0 tests); optional GitHub Action running lint and CPU-only tests.
-- [ ] **T0.7 Cloud GPU setup**
+  - Done 2026-11-12: `python -m pytest -q` gives 3 passed on Mac. `.github/workflows/ci.yml` added (pytest + CMake with `ENABLE_CUDA=OFF`); first CI run on GitHub still to be checked in the Actions tab.
+- [!] **T0.7 Cloud GPU setup**
   - Pick an instance (consumer 24 GB class is enough), install the toolchain, run `check_env.sh`, record what NVML exposes.
   - Done when: `docs/env_cloud.md` exists.
+  - Deferred by choice (no local GPU; cloud connection postponed). Also unblocks the `vector_add` run of T0.2.
 
 ---
 
@@ -86,7 +93,7 @@ Core path: M0 -> M6. If M2 blocks, use PyTorch as a temporary engine so M3-M6 ca
   - Output: `results/raw/calibration_*.csv`, `docs/calibration.md`. Mark `env`.
 - [ ] **T1.7 Cooldown procedure** (`scripts/cooldown.py`)
   - Wait until temp <= target for N seconds, with timeout; log the wait time.
-- [ ] **T1.8 Final-machine repeat** [!] blocked until GPU assigned
+- [!] **T1.8 Final-machine repeat** blocked until GPU assigned
   - Repeat T1.6 on the professor's machine and keep it as the reference.
 
 ---
@@ -165,7 +172,7 @@ Core path: M0 -> M6. If M2 blocks, use PyTorch as a temporary engine so M3-M6 ca
   - Fix CPU governor, set GPU power limit if permitted, check no other GPU processes, randomize or interleave policy order across repetitions to avoid thermal drift bias.
 - [ ] **T5.5 Pilot run on cloud** — small matrix to validate the pipeline end to end (label `env: cloud`).
 - [ ] **T5.6 Kernel baseline (optional)** — same workloads as separate processes under `SCHED_OTHER/FIFO/RR` via `chrt`.
-- [ ] **T5.7 Final run on the professor's machine** [!] blocked — full matrix, >= 5 repetitions.
+- [!] **T5.7 Final run on the professor's machine** blocked — full matrix, >= 5 repetitions.
 
 ---
 
@@ -205,10 +212,12 @@ Core path: M0 -> M6. If M2 blocks, use PyTorch as a temporary engine so M3-M6 ca
 
 | Date | Decision | Reason |
 |------|----------|--------|
-| | | |
+| 2026-11-12 | Develop M0-M1 prototypes on Mac (arm64, no NVIDIA GPU); defer cloud GPU setup (T0.7) | No local GPU; CUDA targets are skipped by CMake when `nvcc` is missing |
+| 2026-11-12 | Warning flags applied to host C++ only via `$<COMPILE_LANGUAGE:CXX>` | `nvcc` does not accept `-Wall -Wextra -Wpedantic` directly |
 
 ## Open questions
 
 - Which GPU will the professor provide (model, architecture, memory, root access, power-limit control)?
 - Project deadline and exam dates?
 - Final model size (depends on GPU memory)?
+- Python 3.14 on the Mac: confirm `torch` wheels are available before M2 (otherwise use a 3.12/3.13 venv).
