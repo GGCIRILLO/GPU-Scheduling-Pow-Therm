@@ -35,5 +35,7 @@ else()
     add_compile_options($<$<COMPILE_LANGUAGE:CXX>:-Wall> $<$<COMPILE_LANGUAGE:CXX>:-Wextra> $<$<COMPILE_LANGUAGE:CXX>:-Wpedantic>)
 endif()
 
+enable_testing()
+
 add_subdirectory(engine)
-# add_subdirectory(scheduler)  # added in M4
+add_subdirectory(scheduler)

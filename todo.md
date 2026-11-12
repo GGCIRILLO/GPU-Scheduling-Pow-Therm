@@ -13,20 +13,14 @@ Living task tracker. Update it at the end of every work session.
 
 ## RESUME HERE
 
-- **Current milestone:** M1 ✅ (all GPU-independent tasks done; GPU-dependent items T1.6 real run + T1.8 deferred)
-- **Current task:** Next is M2 — Base inference engine (T2.1 choose model and export weights)
-- **Last session:** 2026-11-12 — completed M1 prototype on Mac (no GPU):
-  - T1.1: `telemetry/logger.py` — NvmlLogger background thread, DeviceCapabilities probe, CSV writer with metadata comments, `load_csv()` round-trip
-  - T1.2: `telemetry/energy.py` — `trapezoid_energy()`, `cross_check_energy()`, `energy_summary()`
-  - T1.3: `telemetry/throttle.py` — bitmask decoder, `compute_throttle_stats()`, `throttle_summary_lines()`
-  - T1.4: `telemetry/cpu_telemetry.py` — RAPL, hwmon temperature, cpu governor (Linux; gracefully skipped on Mac)
-  - T1.5: `engine/kernels/stress_compute.cu`, `stress_memory.cu`, `stress_runner.cu` — FMA and streaming-copy stress kernels with CLI runner
-  - T1.6: `scripts/calibrate.py` — idle/compute/memory phases, writes `results/raw/calibration_*.csv` and `docs/calibration.md`
-  - T1.7: `scripts/cooldown.py` — Python cooldown with stable-window guard and JSON output
-  - Tests: 64 passed (0 failures) on Mac: `tests/test_telemetry_logger.py`, `test_telemetry_energy.py`, `test_telemetry_throttle.py`
-- **Next action:** Start M2 — T2.1: pick small decoder model, write `scripts/export_weights.py`
-- **Blockers:** GPU of the professor not yet assigned (TBD); no local GPU (MacBook M2, arm64); cloud GPU setup deferred by choice
-- **Environment status:** local GPU? [ ] (Mac, no NVIDIA) / cloud GPU? [ ] (deferred) / final machine? [ ]
+- **Current milestone:** M2 code complete (CUDA validation pending on GPU); M4 done (policies + tests); next M3.
+- **Last session:** 2026-11-12 (branch `m2-dev`):
+  - M2: engine with `Backend` interface (CPU reference + CUDA), all kernels, forward pass, KV cache, tokenizer bridge, `llm` / `llm_ops` CLIs. CPU backend: 35 operator tests + 13 end-to-end tests vs PyTorch/HF pass; stories110M 20/20 prompts PASS (`docs/validation_cpu.md`). CUDA: compiles with nvcc 13.5 for sm_89 and links; not executed yet (no GPU).
+  - M4: FIFO, RR, CFS-like, EEVDF + decision log + simulator; 25 C++ tests pass.
+- **Next action (on the GPU):** `cmake -S . -B build -DCMAKE_CUDA_ARCHITECTURES=89 && cmake --build build -j && ENGINE_BUILD_DIR=build pytest -q && python scripts/validate_e2e.py --weights results/weights/stories110M.bin --engine build/engine/llm --backend cuda --env final`
+- **Next action (no GPU needed):** M3 — `Request` + KV cache manager + step API + dispatcher using `sched::Policy` and `DecisionLog`.
+- **Blockers:** access to the professor's RTX 4070 pending.
+- **Environment status:** local GPU? [ ] (Mac) / cloud GPU? [ ] (deferred) / final machine? [x] RTX 4070 (Ada, CC 8.9, 12 GB), access pending
 
 ---
 
@@ -36,9 +30,9 @@ Living task tracker. Update it at the end of every work session.
 | --- | -------------------------------------- | ------ | ----------------------- |
 | M0  | Structure and environment              | [~]    | no                      |
 | M1  | Telemetry and calibration              | [~]    | prototype no, final yes |
-| M2  | Base inference engine                  | [ ]    | no                      |
+| M2  | Base inference engine                  | [~]    | no                      |
 | M3  | Multi-request step execution           | [ ]    | no                      |
-| M4  | Scheduling policies                    | [ ]    | no                      |
+| M4  | Scheduling policies                    | [x]    | no                      |
 | M5  | Workload and harness                   | [ ]    | run: yes                |
 | M6  | Analysis                               | [ ]    | data: yes               |
 | M7  | Optimization and extensions (optional) | [ ]    | partly                  |
@@ -116,30 +110,36 @@ Core path: M0 -> M6. If M2 blocks, use PyTorch as a temporary engine so M3-M6 ca
 
 ## M2 — Base inference engine (single request)
 
-- [ ] **T2.1 Choose model and export weights**
+- [x] **T2.1 Choose model and export weights**
   - Small decoder (GPT-2 small or minimal Llama-style). Export script `scripts/export_weights.py` to a simple binary with a header (dims, dtype).
   - Make model size and max context configurable.
-- [ ] **T2.2 Tokenizer bridge**
+  - Done 2026-11-12: Selected `Xenova/llama2.c-stories110M`; implemented `scripts/export_weights.py` (Llama binary layout with `<12i2f` header, FP32 row-major tensors); verified with `tests/test_export_weights.py` (deserialization, magic/dims check, `np.array_equal` with PyTorch state_dict, and exact file size check against header formula).
+- [x] **T2.2 Tokenizer bridge**
   - Tokenize in Python, pass ids via file/stdin to the engine; detokenize output.
-- [ ] **T2.3 CUDA utilities** (`engine/include/cuda_utils.h`)
+  - Done 2026-11-12: `scripts/tokenizer_bridge.py` (`encode` / `decode` / `run`); engine accepts `--ids` or `--ids-file`, prints JSON.
+- [x] **T2.3 CUDA utilities** (`engine/include/cuda_utils.h`)
   - Error-check macro, device buffer RAII wrapper, timing with `cudaEvent`.
-- [ ] **T2.4 Kernels, one by one, each with a test**
-  - [ ] embedding lookup
-  - [ ] RMSNorm (block reduction with warp shuffles)
-  - [ ] matmul tiled (prefill)
-  - [ ] matvec warp-per-row (decode)
-  - [ ] RoPE or positional embedding (depending on model)
-  - [ ] attention with KV cache (decode), causal attention (prefill)
-  - [ ] softmax, activation (GELU/SiLU), residual add
-  - [ ] greedy sampling (argmax reduction)
+  - Done 2026-11-12: `CUDA_CHECK` (throws), `CUDA_CHECK_LAST` (+ optional sync with `-DENGINE_DEBUG_SYNC=ON`), `DeviceBuffer<T>`, `CudaTimer`.
+- [~] **T2.4 Kernels, one by one, each with a test** (`engine/kernels/`, `tests/test_kernels.py`)
+  - [x] embedding lookup
+  - [x] RMSNorm (block reduction with warp shuffles)
+  - [x] matmul tiled (prefill) + naive reference kernel
+  - [x] matvec warp-per-row (decode)
+  - [x] RoPE (HF rotate_half convention)
+  - [x] attention with KV cache (decode), causal attention (prefill), GQA
+  - [x] softmax, activation (SiLU, SwiGLU product), residual add
+  - [x] greedy sampling (argmax reduction, first index on ties)
   - Done when: each kernel passes `tests/` against PyTorch/NumPy (FP32 tol ~1e-4).
-- [ ] **T2.5 Forward pass**
+  - Status 2026-11-12: CPU reference backend passes all 35 operator tests vs PyTorch; all CUDA files compile with nvcc 13.5 for sm_89 and the full CMake CUDA build links. **Remaining: run `ENGINE_BUILD_DIR=build pytest tests/test_kernels.py` on a GPU (35 CUDA cases, currently skipped).**
+- [~] **T2.5 Forward pass** (`engine/src/model.cpp`, `engine/include/model.h`)
   - Wire layers into prefill and decode paths; load weights into device memory.
-- [ ] **T2.6 End-to-end validation**
+  - Status 2026-11-12: written once against the `Backend` interface (CPU + CUDA); prefill (matmul) / decode (matvec), chunked prefill, KV cache `[layers, max_ctx, kv_dim]`, memory check before allocation. `tests/test_engine_e2e.py` (tiny random GQA Llama, tied/untied): logits of every step within 1e-4 of HF, identical greedy tokens — passes on CPU. Remaining: same tests on CUDA.
+- [~] **T2.6 End-to-end validation** (`scripts/validate_e2e.py`, `workload/prompts/validation_20.txt`)
   - Compare logits for the first token and greedy text for 20 prompts against PyTorch.
   - Done when: identical greedy output (or documented tolerance-level divergence).
-- [ ] **T2.7 Fallback decision**
-  - If blocked after a time-box, switch the engine to PyTorch (KV cache via HF) and continue with M3-M6; record the decision in `docs/decisions.md`.
+  - Status 2026-11-12: CPU backend PASS on stories110M, 20/20 prompts, 32/32 identical greedy tokens, max scaled logit error ~2e-5 (`docs/validation_cpu.md`). Remaining: `--backend cuda` on the GPU machine -> `docs/validation_cuda.md`.
+- [x] **T2.7 Fallback decision**
+  - Decision 2026-11-12: no PyTorch fallback needed (see `docs/decisions.md`); revisit only if CUDA tests fail on the GPU.
 
 ---
 
@@ -162,17 +162,20 @@ Core path: M0 -> M6. If M2 blocks, use PyTorch as a temporary engine so M3-M6 ca
 
 ## M4 — Scheduling policies
 
-- [ ] **T4.1 Policy interface** (`scheduler/policy.h`)
+- [x] **T4.1 Policy interface** (`scheduler/include/policy.h`)
   - `on_arrival`, `pick_next`, `on_step_done`, `on_complete`; plus a factory by name from `config.yaml`.
-- [ ] **T4.2 FIFO** — no preemption, runs a request to completion.
-- [ ] **T4.3 Round Robin** — configurable quantum in tokens.
-- [ ] **T4.4 CFS-like** — weighted vruntime (`vruntime += tokens/weight`), pick minimum; handle new arrivals (min_vruntime placement).
-- [ ] **T4.5 EEVDF** — virtual time, per-request lag, eligibility (lag >= 0), virtual deadline = vruntime + slice/weight, pick eligible with earliest deadline.
-- [ ] **T4.6 Unit tests on synthetic queues** (`tests/test_policies.py` or C++)
+  - Done 2026-11-12: `Policy`, `Request`, `PolicyConfig`, `make_policy()`; C++17 static library `scheduler`.
+- [x] **T4.2 FIFO** — no preemption, runs a request to completion. (`fifo.h/.cpp`)
+- [x] **T4.3 Round Robin** — configurable quantum in tokens. (`rr.h/.cpp`)
+- [x] **T4.4 CFS-like** — weighted vruntime (`vruntime += tokens/weight`), pick minimum; handle new arrivals (min_vruntime placement). (`cfs.h/.cpp`, plus min granularity / sched latency preemption rule)
+- [x] **T4.5 EEVDF** — virtual time, per-request lag, eligibility (lag >= 0), virtual deadline = vruntime + slice/weight, pick eligible with earliest deadline. (`eevdf.h/.cpp`, run-to-parity option)
+- [x] **T4.6 Unit tests on synthetic queues** (`scheduler/tests/`, deterministic simulator `scheduler/include/sim.h`)
   - Expected service order for each policy on hand-computed cases; no starvation; weighted share approximates weights.
-- [ ] **T4.7 Decision log**
+  - Done 2026-11-12: 25 tests pass (ctest + `tests/test_scheduler_cpp.py`).
+- [~] **T4.7 Decision log**
   - Every decision logged: time, chosen request, policy state, queue length. Output CSV in `results/raw/`.
-- [ ] **T4.8 Document the policies** in `docs/policies.md` (and state they are request-level re-implementations, not the kernel schedulers).
+  - Status: `DecisionLog` (`scheduler/include/decision_log.h`) done and tested; wiring into the real dispatcher is part of M3 (T3.4).
+- [x] **T4.8 Document the policies** in `docs/policies.md` (and state they are request-level re-implementations, not the kernel schedulers).
 
 ---
 
@@ -226,10 +229,12 @@ Core path: M0 -> M6. If M2 blocks, use PyTorch as a temporary engine so M3-M6 ca
 
 ## Decisions log
 
-| Date       | Decision                                                                             | Reason                                                                 |
-| ---------- | ------------------------------------------------------------------------------------ | ---------------------------------------------------------------------- |
-| 2026-11-12 | Develop M0-M1 prototypes on Mac (arm64, no NVIDIA GPU); defer cloud GPU setup (T0.7) | No local GPU; CUDA targets are skipped by CMake when `nvcc` is missing |
-| 2026-11-12 | Warning flags applied to host C++ only via `$<COMPILE_LANGUAGE:CXX>`                 | `nvcc` does not accept `-Wall -Wextra -Wpedantic` directly             |
+| Date       | Decision                                                                                                     | Reason                                                                 |
+| ---------- | ------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------- |
+| 2026-11-12 | Develop M0-M1 prototypes on Mac (arm64, no NVIDIA GPU); defer cloud GPU setup (T0.7)                         | No local GPU; CUDA targets are skipped by CMake when `nvcc` is missing |
+| 2026-11-12 | Warning flags applied to host C++ only via `$<COMPILE_LANGUAGE:CXX>`                                         | `nvcc` does not accept `-Wall -Wextra -Wpedantic` directly             |
+| 2026-11-12 | M2 model = Xenova/llama2.c-stories110M (MHA, 12 layers, dim 768); engine keeps n_kv_heads parametric for GQA |                                                                        |
+| 2026-11-12 | Final machine = professor's RTX 4070                                                                         |                                                                        |
 
 ## Open questions
 

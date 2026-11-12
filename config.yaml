@@ -29,11 +29,13 @@ scheduler:
     - "eevdf"
   round_robin:
     quantum_tokens: 16       # Number of tokens generated per scheduling quantum
+  # Service is accounted in tokens (see docs/policies.md); all parameters are in tokens.
   cfs:
     min_granularity_tokens: 4
-    latency_target_ms: 20.0
+    sched_latency_tokens: 32   # target period shared by runnable requests (replaces latency_target_ms)
   eevdf:
     default_slice_tokens: 16
+    run_to_parity: true        # keep the current request until its slice is consumed
 
 # Workload Generator Parameters
 workload:

@@ -5,6 +5,7 @@
 
 # --- Build Outputs & CMake ---
 build/
+build-*/
 cmake-build-*/
 CMakeFiles/
 CMakeCache.txt
@@ -88,3 +89,5 @@ Thumbs.db
 
 # --- Ensure .gitkeep files are always tracked ---
 !.gitkeep
+
+results/weights/
