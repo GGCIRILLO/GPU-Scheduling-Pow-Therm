@@ -1,0 +1,214 @@
+# TODO — GPU Scheduling Pow-Therm
+
+Living task tracker. Update it at the end of every work session.
+
+**How to use**
+- `[ ]` todo, `[~]` in progress, `[x]` done, `[!]` blocked.
+- Task IDs are stable (`T2.4`). Never renumber; add new tasks as `T2.4b`.
+- Each task has: **Output** (files/artifacts) and **Done when** (verifiable check).
+- Cloud GPU results are for debugging only. Final power/thermal numbers must come from the professor's machine (label every dataset with `env: cloud|final`).
+
+---
+
+## RESUME HERE
+
+- **Current milestone:** M0
+- **Current task:** T0.1 (verify repo layout)
+- **Last session:** YYYY-MM-DD — what was done
+- **Next action:** one concrete command or file to open
+- **Blockers:** GPU of the professor not yet assigned (TBD)
+- **Environment status:** local GPU? [ ] / cloud GPU? [ ] / final machine? [ ]
+
+---
+
+## Milestone overview
+
+| ID | Milestone | Status | Needs final GPU? |
+|----|-----------|--------|------------------|
+| M0 | Structure and environment | [ ] | no |
+| M1 | Telemetry and calibration | [ ] | prototype no, final yes |
+| M2 | Base inference engine | [ ] | no |
+| M3 | Multi-request step execution | [ ] | no |
+| M4 | Scheduling policies | [ ] | no |
+| M5 | Workload and harness | [ ] | run: yes |
+| M6 | Analysis | [ ] | data: yes |
+| M7 | Optimization and extensions (optional) | [ ] | partly |
+| M8 | Report and presentation | [ ] | no |
+
+Core path: M0 -> M6. If M2 blocks, use PyTorch as a temporary engine so M3-M6 can proceed.
+
+---
+
+## M0 — Structure and environment
+
+- [ ] **T0.1 Verify repository layout**
+  - Check dirs: `engine/ scheduler/ telemetry/ workload/ harness/ analysis/ tests/ docs/ results/ scripts/`; add `results/raw/` and `results/figures/` with `.gitkeep`.
+  - Output: layout matches `AGENTS.md`. Done when: `git status` clean and layout documented in `README.md`.
+- [ ] **T0.2 CUDA/C++ toolchain**
+  - Install CMake, a C++17 compiler, CUDA Toolkit (`nvcc`), Nsight (`nsys`, `ncu`) if available.
+  - Make `CMAKE_CUDA_ARCHITECTURES` a configurable cache variable (no hardcoded `sm_XX`).
+  - Output: `CMakeLists.txt`, `engine/CMakeLists.txt`. Done when: a hello-world kernel (`vector_add`) compiles and runs.
+- [ ] **T0.3 Python environment**
+  - Create venv/uv; install `requirements.txt` (numpy, pandas, matplotlib, pynvml/nvidia-ml-py, pytest, torch, transformers).
+  - Done when: `python -c "import pynvml, torch, pandas"` succeeds.
+- [ ] **T0.4 `scripts/check_env.sh`**
+  - Print driver, CUDA version, GPU name, compute capability, memory, NVML availability, CPU governor, kernel version.
+  - Probe NVML capabilities: power, energy counter, throttle reasons, power-limit control. Write a report to `docs/env_<hostname>.md`.
+  - Done when: it runs on both local and cloud environment and never crashes on missing features.
+- [ ] **T0.5 Config and metadata**
+  - Review `config.yaml` (model, seed, quantum, policies, workloads, repetitions, cooldown temperature, sampling rate).
+  - Add a helper that computes a config hash and the git commit.
+  - Done when: a Python function returns `{config_hash, git_commit, hostname, gpu_name}`.
+- [ ] **T0.6 Testing and CI basics**
+  - `pytest` runs (even with 0 tests); optional GitHub Action running lint and CPU-only tests.
+- [ ] **T0.7 Cloud GPU setup**
+  - Pick an instance (consumer 24 GB class is enough), install the toolchain, run `check_env.sh`, record what NVML exposes.
+  - Done when: `docs/env_cloud.md` exists.
+
+---
+
+## M1 — Telemetry and calibration
+
+- [ ] **T1.1 NVML logger** (`telemetry/logger.py`)
+  - Separate thread, ~10 Hz, monotonic timestamps. Columns: `t, power_w, energy_mj (if available), temp_c, sm_clock, mem_clock, util_gpu, util_mem, throttle_mask`.
+  - Graceful degradation: missing fields written as empty, capability flags saved in the CSV header/metadata.
+  - Done when: logs a 60 s idle run to CSV.
+- [ ] **T1.2 Energy computation** (`telemetry/energy.py`)
+  - Trapezoid integral of power; cross-check with NVML cumulative energy counter if available. Unit test on synthetic power traces.
+- [ ] **T1.3 Throttle decoding**
+  - Map the throttle bitmask to named reasons (SW power cap, SW/HW thermal slowdown, etc.); compute time spent per reason.
+- [ ] **T1.4 CPU telemetry (optional)**
+  - RAPL (`/sys/class/powercap`) and `hwmon` temperatures if readable.
+- [ ] **T1.5 Stress kernels** (`engine/kernels/stress_*.cu`)
+  - Compute-bound kernel (FMA loop) and memory-bound kernel (streaming copy); duration and intensity as CLI args.
+- [ ] **T1.6 Calibration runs** (`scripts/calibrate.py`)
+  - Idle, compute-bound, memory-bound, each long enough to reach steady-state temperature. Plot power/temp/clock vs time.
+  - Output: `results/raw/calibration_*.csv`, `docs/calibration.md`. Mark `env`.
+- [ ] **T1.7 Cooldown procedure** (`scripts/cooldown.py`)
+  - Wait until temp <= target for N seconds, with timeout; log the wait time.
+- [ ] **T1.8 Final-machine repeat** [!] blocked until GPU assigned
+  - Repeat T1.6 on the professor's machine and keep it as the reference.
+
+---
+
+## M2 — Base inference engine (single request)
+
+- [ ] **T2.1 Choose model and export weights**
+  - Small decoder (GPT-2 small or minimal Llama-style). Export script `scripts/export_weights.py` to a simple binary with a header (dims, dtype).
+  - Make model size and max context configurable.
+- [ ] **T2.2 Tokenizer bridge**
+  - Tokenize in Python, pass ids via file/stdin to the engine; detokenize output.
+- [ ] **T2.3 CUDA utilities** (`engine/include/cuda_utils.h`)
+  - Error-check macro, device buffer RAII wrapper, timing with `cudaEvent`.
+- [ ] **T2.4 Kernels, one by one, each with a test**
+  - [ ] embedding lookup
+  - [ ] RMSNorm (block reduction with warp shuffles)
+  - [ ] matmul tiled (prefill)
+  - [ ] matvec warp-per-row (decode)
+  - [ ] RoPE or positional embedding (depending on model)
+  - [ ] attention with KV cache (decode), causal attention (prefill)
+  - [ ] softmax, activation (GELU/SiLU), residual add
+  - [ ] greedy sampling (argmax reduction)
+  - Done when: each kernel passes `tests/` against PyTorch/NumPy (FP32 tol ~1e-4).
+- [ ] **T2.5 Forward pass**
+  - Wire layers into prefill and decode paths; load weights into device memory.
+- [ ] **T2.6 End-to-end validation**
+  - Compare logits for the first token and greedy text for 20 prompts against PyTorch.
+  - Done when: identical greedy output (or documented tolerance-level divergence).
+- [ ] **T2.7 Fallback decision**
+  - If blocked after a time-box, switch the engine to PyTorch (KV cache via HF) and continue with M3-M6; record the decision in `docs/decisions.md`.
+
+---
+
+## M3 — Multi-request execution
+
+- [ ] **T3.1 `Request` struct** (`engine/include/request.h`)
+  - Fields: id, prompt tokens, generated tokens, position, KV cache handle, arrival, weight, slice, vruntime, deadline, state, timestamps.
+- [ ] **T3.2 KV cache manager**
+  - Preallocate per request up to configured max context; free on completion; fail cleanly when memory is exhausted.
+- [ ] **T3.3 Step API**
+  - `run_step(request, n_tokens)` for a prefill chunk or N decode tokens; returns tokens produced and elapsed time.
+- [ ] **T3.4 Dispatcher loop**
+  - Queue of arrivals, calls `policy.pick_next()`, runs the step, synchronizes, calls `on_step_done`.
+- [ ] **T3.5 Per-request metrics**
+  - Arrival, first-token time (TTFT), completion, tokens/s, number of preemptions.
+- [ ] **T3.6 Interleaving correctness test**
+  - Run 8 requests interleaved and sequentially; outputs must be identical.
+
+---
+
+## M4 — Scheduling policies
+
+- [ ] **T4.1 Policy interface** (`scheduler/policy.h`)
+  - `on_arrival`, `pick_next`, `on_step_done`, `on_complete`; plus a factory by name from `config.yaml`.
+- [ ] **T4.2 FIFO** — no preemption, runs a request to completion.
+- [ ] **T4.3 Round Robin** — configurable quantum in tokens.
+- [ ] **T4.4 CFS-like** — weighted vruntime (`vruntime += tokens/weight`), pick minimum; handle new arrivals (min_vruntime placement).
+- [ ] **T4.5 EEVDF** — virtual time, per-request lag, eligibility (lag >= 0), virtual deadline = vruntime + slice/weight, pick eligible with earliest deadline.
+- [ ] **T4.6 Unit tests on synthetic queues** (`tests/test_policies.py` or C++)
+  - Expected service order for each policy on hand-computed cases; no starvation; weighted share approximates weights.
+- [ ] **T4.7 Decision log**
+  - Every decision logged: time, chosen request, policy state, queue length. Output CSV in `results/raw/`.
+- [ ] **T4.8 Document the policies** in `docs/policies.md` (and state they are request-level re-implementations, not the kernel schedulers).
+
+---
+
+## M5 — Workload and harness
+
+- [ ] **T5.1 Prompt set** — fixed, versioned prompt files; token lengths recorded.
+- [ ] **T5.2 Workload generator** (`workload/generate.py`)
+  - Seeded profiles: homogeneous, mixed short/long, bursty. Output JSON/CSV: arrival time, prompt, max new tokens, weight.
+- [ ] **T5.3 Experiment runner** (`harness/run.py`)
+  - Loop policy x workload x concurrency x repetitions; cooldown; start logger; run engine; stop logger; save CSV with metadata (policy, seed, start temp, config hash, git commit, env).
+  - Raw results append-only; never overwrite.
+- [ ] **T5.4 Experiment control**
+  - Fix CPU governor, set GPU power limit if permitted, check no other GPU processes, randomize or interleave policy order across repetitions to avoid thermal drift bias.
+- [ ] **T5.5 Pilot run on cloud** — small matrix to validate the pipeline end to end (label `env: cloud`).
+- [ ] **T5.6 Kernel baseline (optional)** — same workloads as separate processes under `SCHED_OTHER/FIFO/RR` via `chrt`.
+- [ ] **T5.7 Final run on the professor's machine** [!] blocked — full matrix, >= 5 repetitions.
+
+---
+
+## M6 — Analysis
+
+- [ ] **T6.1 Loader** (`analysis/load.py`) — merge telemetry, request metrics, metadata.
+- [ ] **T6.2 Metrics** — energy (J), J/token, average and peak power, final temperature, time in throttling, makespan, tokens/s, TTFT, latency p50/p95/p99, Jain fairness index.
+- [ ] **T6.3 Statistics** — mean, std, 95% CI per configuration; paired comparisons vs FIFO.
+- [ ] **T6.4 Plots** — power and temperature vs time per policy, energy bars with CI, energy vs p95 latency scatter, throttling time.
+- [ ] **T6.5 Interpretation** — link differences to mechanisms (KV cache switching, prefill/decode mix, idle gaps, clocks); report null results honestly.
+- [ ] **T6.6 Threats to validity** — thermal drift, ambient temperature, cloud vs final, sampling rate, run order.
+
+---
+
+## M7 — Optimization and extensions (optional)
+
+- [ ] **T7.1 Profile with Nsight** (`nsys`, `ncu`); identify compute-bound vs memory-bound kernels.
+- [ ] **T7.2 Optimize matmul** — larger tiles, register blocking, optionally Tensor Cores; keep the naive version as reference.
+- [ ] **T7.3 Faster attention decode** — warp-cooperative scores, longer contexts beyond shared-memory limit.
+- [ ] **T7.4 CUDA stream priorities** — experiment comparing with user-space policies.
+- [ ] **T7.5 Persistent kernel with device-side queue** — blocks pull tasks via atomics; implement FIFO and RR on device.
+- [ ] **T7.6 Adaptive thermal control** — reduce concurrency or power limit near throttling; compare against static policies.
+
+---
+
+## M8 — Report and presentation
+
+- [ ] **T8.1 README** — setup, commands, reproducibility steps.
+- [ ] **T8.2 Report** — introduction, background (scheduling, GPU power/thermal), design, methodology, results, limits.
+- [ ] **T8.3 Figures and tables** regenerated from raw data by one script.
+- [ ] **T8.4 Presentation and demo** — slides plus a short live or recorded demo.
+- [ ] **T8.5 Final checklist** — raw data archived, config hashes and commits recorded, `env` labels correct.
+
+---
+
+## Decisions log
+
+| Date | Decision | Reason |
+|------|----------|--------|
+| | | |
+
+## Open questions
+
+- Which GPU will the professor provide (model, architecture, memory, root access, power-limit control)?
+- Project deadline and exam dates?
+- Final model size (depends on GPU memory)?
