@@ -28,14 +28,12 @@ include_directories(
     ${CMAKE_CURRENT_SOURCE_DIR}/scheduler/include
 )
 
-# Compiler warnings
+# Compiler warnings (host C++ only: nvcc does not accept these flags directly)
 if(MSVC)
-    add_compile_options(/W4)
+    add_compile_options($<$<COMPILE_LANGUAGE:CXX>:/W4>)
 else()
-    add_compile_options(-Wall -Wextra -Wpedantic)
+    add_compile_options($<$<COMPILE_LANGUAGE:CXX>:-Wall> $<$<COMPILE_LANGUAGE:CXX>:-Wextra> $<$<COMPILE_LANGUAGE:CXX>:-Wpedantic>)
 endif()
 
-# Directory targets will be added in subsequent milestones (M1, M2, M3, M4)
-# add_subdirectory(engine)
-# add_subdirectory(scheduler)
-
+add_subdirectory(engine)
+# add_subdirectory(scheduler)  # added in M4
