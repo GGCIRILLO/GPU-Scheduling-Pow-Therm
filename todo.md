@@ -3,6 +3,7 @@
 Living task tracker. Update it at the end of every work session.
 
 **How to use**
+
 - `[ ]` todo, `[~]` in progress, `[x]` done, `[!]` blocked.
 - Task IDs are stable (`T2.4`). Never renumber; add new tasks as `T2.4b`.
 - Each task has: **Output** (files/artifacts) and **Done when** (verifiable check).
@@ -23,17 +24,17 @@ Living task tracker. Update it at the end of every work session.
 
 ## Milestone overview
 
-| ID | Milestone | Status | Needs final GPU? |
-|----|-----------|--------|------------------|
-| M0 | Structure and environment | [~] | no |
-| M1 | Telemetry and calibration | [ ] | prototype no, final yes |
-| M2 | Base inference engine | [ ] | no |
-| M3 | Multi-request step execution | [ ] | no |
-| M4 | Scheduling policies | [ ] | no |
-| M5 | Workload and harness | [ ] | run: yes |
-| M6 | Analysis | [ ] | data: yes |
-| M7 | Optimization and extensions (optional) | [ ] | partly |
-| M8 | Report and presentation | [ ] | no |
+| ID  | Milestone                              | Status | Needs final GPU?        |
+| --- | -------------------------------------- | ------ | ----------------------- |
+| M0  | Structure and environment              | [~]    | no                      |
+| M1  | Telemetry and calibration              | [ ]    | prototype no, final yes |
+| M2  | Base inference engine                  | [ ]    | no                      |
+| M3  | Multi-request step execution           | [ ]    | no                      |
+| M4  | Scheduling policies                    | [ ]    | no                      |
+| M5  | Workload and harness                   | [ ]    | run: yes                |
+| M6  | Analysis                               | [ ]    | data: yes               |
+| M7  | Optimization and extensions (optional) | [ ]    | partly                  |
+| M8  | Report and presentation                | [ ]    | no                      |
 
 Core path: M0 -> M6. If M2 blocks, use PyTorch as a temporary engine so M3-M6 can proceed.
 
@@ -50,10 +51,10 @@ Core path: M0 -> M6. If M2 blocks, use PyTorch as a temporary engine so M3-M6 ca
   - Make `CMAKE_CUDA_ARCHITECTURES` a configurable cache variable (no hardcoded `sm_XX`).
   - Output: `CMakeLists.txt`, `engine/CMakeLists.txt`. Done when: a hello-world kernel (`vector_add`) compiles and runs.
   - Status: CMake 4.4.5 + AppleClang OK on Mac; CMake configures with `-DENABLE_CUDA=OFF`; arch is a cache variable; `vector_add` written (`engine/src/vector_add_main.cu`). Remaining: compile and run `vector_add` on a CUDA machine (deferred, see T0.7).
-- [~] **T0.3 Python environment**
+- [x] **T0.3 Python environment**
   - Create venv/uv; install `requirements.txt` (numpy, pandas, matplotlib, pynvml/nvidia-ml-py, pytest, torch, transformers).
   - Done when: `python -c "import pynvml, torch, pandas"` succeeds.
-  - Status: venv on Mac (Python 3.14.4); numpy, pandas, matplotlib, pyyaml, pytest, nvidia-ml-py installed. Remaining: `torch` and `transformers` not installed (commented in `requirements.txt`); install them before M2 numerical tests.
+  - Status: venv on Mac (Python 3.14.4); numpy, pandas, matplotlib, pyyaml, pytest, nvidia-ml-py, torch and transformers installed.
 - [~] **T0.4 `scripts/check_env.sh`**
   - Print driver, CUDA version, GPU name, compute capability, memory, NVML availability, CPU governor, kernel version.
   - Probe NVML capabilities: power, energy counter, throttle reasons, power-limit control. Write a report to `docs/env_<hostname>.md`.
@@ -210,10 +211,10 @@ Core path: M0 -> M6. If M2 blocks, use PyTorch as a temporary engine so M3-M6 ca
 
 ## Decisions log
 
-| Date | Decision | Reason |
-|------|----------|--------|
+| Date       | Decision                                                                             | Reason                                                                 |
+| ---------- | ------------------------------------------------------------------------------------ | ---------------------------------------------------------------------- |
 | 2026-11-12 | Develop M0-M1 prototypes on Mac (arm64, no NVIDIA GPU); defer cloud GPU setup (T0.7) | No local GPU; CUDA targets are skipped by CMake when `nvcc` is missing |
-| 2026-11-12 | Warning flags applied to host C++ only via `$<COMPILE_LANGUAGE:CXX>` | `nvcc` does not accept `-Wall -Wextra -Wpedantic` directly |
+| 2026-11-12 | Warning flags applied to host C++ only via `$<COMPILE_LANGUAGE:CXX>`                 | `nvcc` does not accept `-Wall -Wextra -Wpedantic` directly             |
 
 ## Open questions
 

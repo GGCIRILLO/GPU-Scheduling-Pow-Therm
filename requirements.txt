@@ -7,6 +7,6 @@ pyyaml>=6.0.1
 pytest>=8.0.0
 
 # Numerical validation references (PyTorch/Transformers used ONLY as reference, not as inference engine)
-# torch>=2.2.0
-# transformers>=4.38.0
+torch>=2.2.0
+transformers>=4.38.0
 
