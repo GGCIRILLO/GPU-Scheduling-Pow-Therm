@@ -6,8 +6,9 @@
 
 find_package(OpenMP)
 
-add_library(engine_core STATIC src/model.cpp src/cpu_backend.cpp)
+add_library(engine_core STATIC src/model.cpp src/cpu_backend.cpp src/executor.cpp src/dispatcher.cpp)
 target_include_directories(engine_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(engine_core PUBLIC scheduler)
 if(OpenMP_CXX_FOUND)
     target_link_libraries(engine_core PUBLIC OpenMP::OpenMP_CXX)
 else()
@@ -47,5 +48,13 @@ endif()
 
 add_executable(llm src/llm_main.cpp)
 target_link_libraries(llm PRIVATE engine_core)
+add_executable(serve src/serve_main.cpp)
+target_link_libraries(serve PRIVATE engine_core)
 add_executable(llm_ops src/ops_main.cpp)
 target_link_libraries(llm_ops PRIVATE engine_core)
+
+# M3 C++ unit tests (CPU backend): KV cache pool, step API, dispatcher invariants.
+add_executable(test_engine_m3 tests/test_m3.cpp ${PROJECT_SOURCE_DIR}/scheduler/tests/test_main.cpp)
+target_include_directories(test_engine_m3 PRIVATE ${PROJECT_SOURCE_DIR}/scheduler/tests)
+target_link_libraries(test_engine_m3 PRIVATE engine_core)
+add_test(NAME engine_m3 COMMAND test_engine_m3)

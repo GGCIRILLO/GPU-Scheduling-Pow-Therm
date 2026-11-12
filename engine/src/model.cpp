@@ -95,29 +95,80 @@ WeightView make_weight_view(const ModelConfig& c, const float* base) {
     return w;
 }
 
-Model::Model(Backend& be, const HostWeights& hw, int max_ctx, int max_chunk)
-    : be_(be), cfg_(hw.cfg), max_ctx_(max_ctx), max_chunk_(max_chunk) {
-    if (max_ctx_ <= 0 || max_ctx_ > cfg_.max_seq_len)
-        throw std::runtime_error("max_ctx must be in [1, " + std::to_string(cfg_.max_seq_len) + "]");
-    if (max_chunk_ <= 0 || max_chunk_ > max_ctx_) max_chunk_ = max_ctx_;
+size_t KvCachePool::bytes_per_slot(const ModelConfig& cfg, int max_ctx) {
+    return 2 * (size_t)cfg.n_layers * max_ctx * cfg.kv_dim() * sizeof(float);
+}
 
-    const size_t d = cfg_.dim, kv = cfg_.kv_dim(), h = cfg_.hidden_dim, c = max_chunk_;
-    const size_t weight_bytes = hw.blob.size() * sizeof(float);
-    const size_t kv_bytes = 2 * (size_t)cfg_.n_layers * max_ctx_ * kv * sizeof(float);
-    const size_t act_bytes = (c * (3 * d + d + 2 * h) + cfg_.vocab_size) * sizeof(float);
-    const size_t need = weight_bytes + kv_bytes + act_bytes;
+KvCachePool::KvCachePool(Backend& be, const ModelConfig& cfg, int n_slots, int max_ctx)
+    : be_(be), max_ctx_(max_ctx) {
+    if (n_slots <= 0) throw std::runtime_error("kv pool: n_slots must be >= 1");
+    if (max_ctx <= 0 || max_ctx > cfg.max_seq_len)
+        throw std::runtime_error("kv pool: max_ctx must be in [1, " + std::to_string(cfg.max_seq_len) + "]");
+    const size_t per_slot = bytes_per_slot(cfg, max_ctx);
+    const size_t need = per_slot * n_slots;
     if (need > be_.free_memory())
-        throw std::runtime_error("not enough " + std::string(be_.name()) + " memory: need " +
-                                 std::to_string(need >> 20) + " MiB (weights " +
-                                 std::to_string(weight_bytes >> 20) + ", KV " +
-                                 std::to_string(kv_bytes >> 20) + "); reduce --max-ctx");
+        throw std::runtime_error("kv pool: not enough " + std::string(be_.name()) + " memory for " +
+                                 std::to_string(n_slots) + " slots x " + std::to_string(per_slot >> 20) +
+                                 " MiB; reduce --max-concurrent or --max-ctx");
+    const size_t floats = (size_t)cfg.n_layers * max_ctx * cfg.kv_dim();
+    slots_.resize(n_slots);
+    used_.assign(n_slots, false);
+    for (auto& s : slots_) {
+        s.k = be_.alloc_floats(floats);
+        s.v = be_.alloc_floats(floats);
+        s.max_ctx = max_ctx;
+    }
+}
+
+KvCachePool::~KvCachePool() {
+    for (auto& s : slots_) {
+        if (s.k) be_.free_bytes(s.k);
+        if (s.v) be_.free_bytes(s.v);
+    }
+}
+
+int KvCachePool::acquire() {
+    for (size_t i = 0; i < used_.size(); ++i)
+        if (!used_[i]) {
+            used_[i] = true;
+            slots_[i].len = 0;
+            return (int)i;
+        }
+    return -1;
+}
+
+void KvCachePool::release(int i) {
+    if (i < 0 || i >= capacity() || !used_[i]) throw std::runtime_error("kv pool: invalid or double release");
+    used_[i] = false;
+    slots_[i].len = 0;
+}
+
+KvSlot& KvCachePool::slot(int i) {
+    if (i < 0 || i >= capacity() || !used_[i]) throw std::runtime_error("kv pool: slot not acquired");
+    return slots_[i];
+}
+
+int KvCachePool::in_use() const {
+    int n = 0;
+    for (bool u : used_) n += u ? 1 : 0;
+    return n;
+}
+
+Model::Model(Backend& be, const HostWeights& hw, int max_chunk)
+    : be_(be), cfg_(hw.cfg), max_chunk_(max_chunk) {
+    if (max_chunk_ <= 0 || max_chunk_ > cfg_.max_seq_len) max_chunk_ = cfg_.max_seq_len;
+
+    const size_t d = cfg_.dim, h = cfg_.hidden_dim, c = max_chunk_;
+    const size_t weight_bytes = hw.blob.size() * sizeof(float);
+    const size_t act_bytes = (c * (4 * d + 2 * h) + cfg_.vocab_size) * sizeof(float);
+    if (weight_bytes + act_bytes > be_.free_memory())
+        throw std::runtime_error("not enough " + std::string(be_.name()) + " memory for weights (" +
+                                 std::to_string(weight_bytes >> 20) + " MiB) + activations");
 
     d_weights_ = be_.alloc_floats(hw.blob.size());
     be_.copy_to_device(d_weights_, hw.blob.data(), weight_bytes);
     w_ = make_weight_view(cfg_, d_weights_);
 
-    k_cache_ = be_.alloc_floats((size_t)cfg_.n_layers * max_ctx_ * kv);
-    v_cache_ = be_.alloc_floats((size_t)cfg_.n_layers * max_ctx_ * kv);
     x_ = be_.alloc_floats(c * d);
     h_ = be_.alloc_floats(c * d);
     q_ = be_.alloc_floats(c * d);
@@ -130,9 +181,8 @@ Model::Model(Backend& be, const HostWeights& hw, int max_ctx, int max_chunk)
 }
 
 Model::~Model() {
-    for (void* p : {(void*)d_weights_, (void*)k_cache_, (void*)v_cache_, (void*)x_, (void*)h_,
-                    (void*)q_, (void*)att_, (void*)ffn_g_, (void*)ffn_u_, (void*)logits_,
-                    (void*)d_tokens_, (void*)d_argmax_})
+    for (void* p : {(void*)d_weights_, (void*)x_, (void*)h_, (void*)q_, (void*)att_, (void*)ffn_g_,
+                    (void*)ffn_u_, (void*)logits_, (void*)d_tokens_, (void*)d_argmax_})
         if (p) be_.free_bytes(p);
 }
 
@@ -145,30 +195,30 @@ void Model::linear(float* out, const float* x, const float* w, int n, int out_f,
         be_.matmul(out, x, w, n, out_f, in_f);
 }
 
-int Model::forward(const int* tokens_host, int n, int pos0, float* logits_host) {
+int Model::forward(KvSlot& kv, const int* tokens_host, int n, float* logits_host) {
     if (n <= 0 || n > max_chunk_) throw std::runtime_error("forward: n out of range [1, max_chunk]");
-    if (pos0 != cached_len_) throw std::runtime_error("forward: pos0 must equal cached length");
-    if (pos0 + n > max_ctx_) throw std::runtime_error("forward: context overflow (max_ctx)");
+    const int pos0 = kv.len;
+    if (pos0 + n > kv.max_ctx) throw std::runtime_error("forward: context overflow (max_ctx)");
     for (int i = 0; i < n; ++i)
         if (tokens_host[i] < 0 || tokens_host[i] >= cfg_.vocab_size)
             throw std::runtime_error("forward: token id out of vocabulary");
 
-    const int d = cfg_.dim, kv = cfg_.kv_dim(), hid = cfg_.hidden_dim, hd = cfg_.head_dim();
+    const int d = cfg_.dim, kvd = cfg_.kv_dim(), hid = cfg_.hidden_dim, hd = cfg_.head_dim();
     be_.copy_to_device(d_tokens_, tokens_host, n * sizeof(int));
     be_.embedding(x_, w_.tok_emb, d_tokens_, n, d);
 
     for (int l = 0; l < cfg_.n_layers; ++l) {
         const LayerWeights& L = w_.layers[l];
-        float* kc = k_cache_ + (size_t)l * max_ctx_ * kv;
-        float* vc = v_cache_ + (size_t)l * max_ctx_ * kv;
+        float* kc = kv.k + (size_t)l * kv.max_ctx * kvd;
+        float* vc = kv.v + (size_t)l * kv.max_ctx * kvd;
         // --- attention block ---
         be_.rmsnorm(h_, x_, L.attn_norm, n, d, cfg_.rms_eps);
         linear(q_, h_, L.wq, n, d, d);
         // K and V are written straight into the cache rows pos0..pos0+n-1.
-        linear(kc + (size_t)pos0 * kv, h_, L.wk, n, kv, d);
-        linear(vc + (size_t)pos0 * kv, h_, L.wv, n, kv, d);
+        linear(kc + (size_t)pos0 * kvd, h_, L.wk, n, kvd, d);
+        linear(vc + (size_t)pos0 * kvd, h_, L.wv, n, kvd, d);
         be_.rope(q_, n, cfg_.n_heads, hd, pos0, cfg_.rope_theta);
-        be_.rope(kc + (size_t)pos0 * kv, n, cfg_.n_kv_heads, hd, pos0, cfg_.rope_theta);
+        be_.rope(kc + (size_t)pos0 * kvd, n, cfg_.n_kv_heads, hd, pos0, cfg_.rope_theta);
         be_.attention(att_, q_, kc, vc, n, pos0, cfg_.n_heads, cfg_.n_kv_heads, hd);
         linear(h_, att_, L.wo, n, d, d);
         be_.add_inplace(x_, h_, (size_t)n * d);
@@ -180,7 +230,7 @@ int Model::forward(const int* tokens_host, int n, int pos0, float* logits_host) 
         linear(h_, ffn_g_, L.w_down, n, d, hid);
         be_.add_inplace(x_, h_, (size_t)n * d);
     }
-    cached_len_ = pos0 + n;
+    kv.len = pos0 + n;
 
     // Only the last position is needed for next-token prediction.
     const float* x_last = x_ + (size_t)(n - 1) * d;
