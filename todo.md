@@ -182,7 +182,8 @@ Core path: M0 -> M6. If M2 blocks, use PyTorch as a temporary engine so M3-M6 ca
 
 ## M5 — Workload and harness
 
-- [ ] **T5.1 Prompt set** — fixed, versioned prompt files; token lengths recorded.
+- [x] **T5.1 Prompt set** — fixed, versioned prompt files; token lengths recorded.
+  - Done 2026-11-12: `workload/prompts/{short,long}_v1.txt` -> `prompts_v1.jsonl` (12 short 10-13 tok, 12 long 118-131 tok) via `workload/build_prompts.py`; `docs/workload.md`.
 - [ ] **T5.2 Workload generator** (`workload/generate.py`)
   - Seeded profiles: homogeneous, mixed short/long, bursty. Output JSON/CSV: arrival time, prompt, max new tokens, weight.
 - [ ] **T5.3 Experiment runner** (`harness/run.py`)
