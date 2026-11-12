@@ -112,27 +112,32 @@ Core path: M0 -> M6. If M2 blocks, use PyTorch as a temporary engine so M3-M6 ca
   - Small decoder (GPT-2 small or minimal Llama-style). Export script `scripts/export_weights.py` to a simple binary with a header (dims, dtype).
   - Make model size and max context configurable.
   - Done 2026-11-12: Selected `Xenova/llama2.c-stories110M`; implemented `scripts/export_weights.py` (Llama binary layout with `<12i2f` header, FP32 row-major tensors); verified with `tests/test_export_weights.py` (deserialization, magic/dims check, `np.array_equal` with PyTorch state_dict, and exact file size check against header formula).
-- [ ] **T2.2 Tokenizer bridge**
+- [x] **T2.2 Tokenizer bridge**
   - Tokenize in Python, pass ids via file/stdin to the engine; detokenize output.
-- [ ] **T2.3 CUDA utilities** (`engine/include/cuda_utils.h`)
+  - Done 2026-11-12: `scripts/tokenizer_bridge.py` (`encode` / `decode` / `run`); engine accepts `--ids` or `--ids-file`, prints JSON.
+- [x] **T2.3 CUDA utilities** (`engine/include/cuda_utils.h`)
   - Error-check macro, device buffer RAII wrapper, timing with `cudaEvent`.
-- [ ] **T2.4 Kernels, one by one, each with a test**
-  - [ ] embedding lookup
-  - [ ] RMSNorm (block reduction with warp shuffles)
-  - [ ] matmul tiled (prefill)
-  - [ ] matvec warp-per-row (decode)
-  - [ ] RoPE or positional embedding (depending on model)
-  - [ ] attention with KV cache (decode), causal attention (prefill)
-  - [ ] softmax, activation (GELU/SiLU), residual add
-  - [ ] greedy sampling (argmax reduction)
+  - Done 2026-11-12: `CUDA_CHECK` (throws), `CUDA_CHECK_LAST` (+ optional sync with `-DENGINE_DEBUG_SYNC=ON`), `DeviceBuffer<T>`, `CudaTimer`.
+- [~] **T2.4 Kernels, one by one, each with a test** (`engine/kernels/`, `tests/test_kernels.py`)
+  - [x] embedding lookup
+  - [x] RMSNorm (block reduction with warp shuffles)
+  - [x] matmul tiled (prefill) + naive reference kernel
+  - [x] matvec warp-per-row (decode)
+  - [x] RoPE (HF rotate_half convention)
+  - [x] attention with KV cache (decode), causal attention (prefill), GQA
+  - [x] softmax, activation (SiLU, SwiGLU product), residual add
+  - [x] greedy sampling (argmax reduction, first index on ties)
   - Done when: each kernel passes `tests/` against PyTorch/NumPy (FP32 tol ~1e-4).
-- [ ] **T2.5 Forward pass**
+  - Status 2026-11-12: CPU reference backend passes all 35 operator tests vs PyTorch; all CUDA files compile with nvcc 13.5 for sm_89 and the full CMake CUDA build links. **Remaining: run `ENGINE_BUILD_DIR=build pytest tests/test_kernels.py` on a GPU (35 CUDA cases, currently skipped).**
+- [~] **T2.5 Forward pass** (`engine/src/model.cpp`, `engine/include/model.h`)
   - Wire layers into prefill and decode paths; load weights into device memory.
-- [ ] **T2.6 End-to-end validation**
+  - Status 2026-11-12: written once against the `Backend` interface (CPU + CUDA); prefill (matmul) / decode (matvec), chunked prefill, KV cache `[layers, max_ctx, kv_dim]`, memory check before allocation. `tests/test_engine_e2e.py` (tiny random GQA Llama, tied/untied): logits of every step within 1e-4 of HF, identical greedy tokens — passes on CPU. Remaining: same tests on CUDA.
+- [~] **T2.6 End-to-end validation** (`scripts/validate_e2e.py`, `workload/prompts/validation_20.txt`)
   - Compare logits for the first token and greedy text for 20 prompts against PyTorch.
   - Done when: identical greedy output (or documented tolerance-level divergence).
-- [ ] **T2.7 Fallback decision**
-  - If blocked after a time-box, switch the engine to PyTorch (KV cache via HF) and continue with M3-M6; record the decision in `docs/decisions.md`.
+  - Status 2026-11-12: CPU backend PASS on stories110M, 20/20 prompts, 32/32 identical greedy tokens, max scaled logit error ~2e-5 (`docs/validation_cpu.md`). Remaining: `--backend cuda` on the GPU machine -> `docs/validation_cuda.md`.
+- [x] **T2.7 Fallback decision**
+  - Decision 2026-11-12: no PyTorch fallback needed (see `docs/decisions.md`); revisit only if CUDA tests fail on the GPU.
 
 ---
 

@@ -5,6 +5,7 @@
 
 # --- Build Outputs & CMake ---
 build/
+build-*/
 cmake-build-*/
 CMakeFiles/
 CMakeCache.txt

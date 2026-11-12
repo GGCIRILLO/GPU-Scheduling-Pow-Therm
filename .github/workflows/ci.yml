@@ -11,10 +11,19 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
+          python-version: "3.12"
       - name: Install CPU-only dependencies
-        run: pip install numpy pandas matplotlib pyyaml pytest
-      - name: Run tests
-        run: python -m pytest -q
-      - name: Configure CMake without CUDA
-        run: cmake -S . -B build -DENABLE_CUDA=OFF
+        run: |
+          pip install numpy pandas matplotlib pyyaml pytest
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install transformers
+      - name: Build engine (CPU reference backend, no CUDA)
+        run: |
+          cmake -S . -B build -DENABLE_CUDA=OFF -DCMAKE_BUILD_TYPE=Release
+          cmake --build build -j
+      - name: Unit tests (C++ ctest)
+        run: ctest --test-dir build --output-on-failure
+      - name: Run tests (CPU backend; CUDA cases are skipped)
+        env:
+          ENGINE_BUILD_DIR: build
+        run: python -m pytest -q -m "not slow"
