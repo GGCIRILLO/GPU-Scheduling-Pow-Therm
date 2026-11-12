@@ -1,7 +1,8 @@
 """Tests for scripts/export_weights.py (T2.1).
 
-Verifies that LLaMA-style Hugging Face checkpoints are exported to binary format
-strictly matching the engine's expected header layout and tensor sequencing.
+Round-trips the exported binary against the HF state dict and checks the header,
+tensor order and total file size. Expected rope_theta / rms_eps are passed in as
+hand-written constants, NOT recomputed with the script's own logic.
 """
 from __future__ import annotations
 
@@ -21,217 +22,126 @@ VERSION_EXPECTED = 1
 HEADER_FORMAT = "<12i2f"
 HEADER_SIZE_BYTES = 56
 
+LAYER_TENSORS = [
+    "input_layernorm.weight", "self_attn.q_proj.weight", "self_attn.k_proj.weight",
+    "self_attn.v_proj.weight", "self_attn.o_proj.weight",
+    "post_attention_layernorm.weight", "mlp.gate_proj.weight",
+    "mlp.up_proj.weight", "mlp.down_proj.weight",
+]
 
-def _check_exported_file(bin_path: Path, cfg, sd, expected_max_seq: int | None = None):
-    """Deserialize header and all tensors from binary, asserting correctness."""
+
+def _np(sd, name):
+    return sd[name].detach().cpu().numpy().astype("<f4", copy=False)
+
+
+def _check_exported_file(bin_path: Path, cfg, sd, *, expected_rope_theta: float,
+                         expected_rms_eps: float, expected_max_seq: int | None = None):
     file_size = os.path.getsize(bin_path)
-
     with open(bin_path, "rb") as f:
         hdr_bytes = f.read(HEADER_SIZE_BYTES)
         assert len(hdr_bytes) == HEADER_SIZE_BYTES, "Header truncated"
-        hdr = struct.unpack(HEADER_FORMAT, hdr_bytes)
+        (magic, version, dim, hidden_dim, n_layers, n_heads, n_kv_heads,
+         vocab_size, max_seq_len, dtype_code, tie_embeddings, reserved,
+         rope_theta, rms_eps) = struct.unpack(HEADER_FORMAT, hdr_bytes)
 
-        (
-            magic,
-            version,
-            dim,
-            hidden_dim,
-            n_layers,
-            n_heads,
-            n_kv_heads,
-            vocab_size,
-            max_seq_len,
-            dtype_code,
-            tie_embeddings,
-            reserved,
-            rope_theta,
-            rms_eps,
-        ) = hdr
-
-        # 1. Header checks
         assert magic == MAGIC_EXPECTED, f"Invalid magic: {hex(magic)}"
-        assert version == VERSION_EXPECTED, f"Unsupported version: {version}"
+        assert version == VERSION_EXPECTED
         assert dim == cfg.hidden_size
         assert hidden_dim == cfg.intermediate_size
         assert n_layers == cfg.num_hidden_layers
         assert n_heads == cfg.num_attention_heads
-
-        expected_n_kv = getattr(cfg, "num_key_value_heads", cfg.num_attention_heads)
-        assert n_kv_heads == expected_n_kv
-
+        assert n_kv_heads == getattr(cfg, "num_key_value_heads", cfg.num_attention_heads)
         assert vocab_size == cfg.vocab_size
-
-        target_max_seq = (
-            expected_max_seq
-            if expected_max_seq is not None
-            else cfg.max_position_embeddings
-        )
-        assert max_seq_len == target_max_seq
-
-        assert dtype_code == 0  # FP32
-        expected_tie = int(bool(getattr(cfg, "tie_word_embeddings", False)))
-        assert tie_embeddings == expected_tie
+        assert max_seq_len == (expected_max_seq or cfg.max_position_embeddings)
+        assert dtype_code == 0
+        assert tie_embeddings == int(bool(getattr(cfg, "tie_word_embeddings", False)))
         assert reserved == 0
+        assert np.isclose(rope_theta, expected_rope_theta, rtol=1e-6)
+        assert np.isclose(rms_eps, expected_rms_eps, rtol=1e-6)
 
-        expected_rope_theta = float(getattr(cfg, "rope_theta", 10000.0))
-        assert np.isclose(rope_theta, expected_rope_theta, rtol=1e-4)
-
-        expected_rms_eps = float(getattr(cfg, "rms_norm_eps", 1e-5))
-        assert np.isclose(rms_eps, expected_rms_eps, rtol=1e-4)
-
-        # 2. Sequential tensor verification with np.frombuffer and state_dict
-        def read_tensor(expected_shape):
-            numel = int(np.prod(expected_shape))
-            n_bytes = numel * 4  # FP32
+        def read_tensor(shape):
+            n_bytes = int(np.prod(shape)) * 4
             raw = f.read(n_bytes)
-            assert len(raw) == n_bytes, f"Unexpected EOF reading tensor of shape {expected_shape}"
-            arr = np.frombuffer(raw, dtype="<f4").reshape(expected_shape)
-            return arr
+            assert len(raw) == n_bytes, f"Unexpected EOF reading tensor {shape}"
+            return np.frombuffer(raw, dtype="<f4").reshape(shape)
 
-        # Token embeddings: [vocab_size, dim]
-        tok_emb_sd = sd["model.embed_tokens.weight"].detach().cpu().numpy().astype("<f4", copy=False)
-        assert tok_emb_sd.shape == (vocab_size, dim)
-        tok_emb_bin = read_tensor(tok_emb_sd.shape)
-        assert np.array_equal(tok_emb_bin, tok_emb_sd), "Mismatch in model.embed_tokens.weight"
+        emb = _np(sd, "model.embed_tokens.weight")
+        assert emb.shape == (vocab_size, dim)
+        assert np.array_equal(read_tensor(emb.shape), emb), "tok_emb mismatch"
 
-        layer_tensor_names = [
-            "input_layernorm.weight",
-            "self_attn.q_proj.weight",
-            "self_attn.k_proj.weight",
-            "self_attn.v_proj.weight",
-            "self_attn.o_proj.weight",
-            "post_attention_layernorm.weight",
-            "mlp.gate_proj.weight",
-            "mlp.up_proj.weight",
-            "mlp.down_proj.weight",
-        ]
+        for i in range(n_layers):
+            for name in LAYER_TENSORS:
+                full = f"model.layers.{i}.{name}"
+                ref = _np(sd, full)
+                assert np.array_equal(read_tensor(ref.shape), ref), f"Mismatch in {full}"
 
-        for layer_idx in range(n_layers):
-            prefix = f"model.layers.{layer_idx}."
-            for name in layer_tensor_names:
-                full_name = prefix + name
-                t_sd = sd[full_name].detach().cpu().numpy().astype("<f4", copy=False)
-                t_bin = read_tensor(t_sd.shape)
-                assert np.array_equal(t_bin, t_sd), f"Mismatch in {full_name}"
+        fn = _np(sd, "model.norm.weight")
+        assert fn.shape == (dim,)
+        assert np.array_equal(read_tensor(fn.shape), fn), "final norm mismatch"
 
-        # Final norm: [dim]
-        final_norm_sd = sd["model.norm.weight"].detach().cpu().numpy().astype("<f4", copy=False)
-        assert final_norm_sd.shape == (dim,)
-        final_norm_bin = read_tensor(final_norm_sd.shape)
-        assert np.array_equal(final_norm_bin, final_norm_sd), "Mismatch in model.norm.weight"
-
-        # LM head: [vocab_size, dim] (only present if not tied)
         if not tie_embeddings:
-            lm_head_sd = sd["lm_head.weight"].detach().cpu().numpy().astype("<f4", copy=False)
-            assert lm_head_sd.shape == (vocab_size, dim)
-            lm_head_bin = read_tensor(lm_head_sd.shape)
-            assert np.array_equal(lm_head_bin, lm_head_sd), "Mismatch in lm_head.weight"
+            lm = _np(sd, "lm_head.weight")
+            assert lm.shape == (vocab_size, dim)
+            assert np.array_equal(read_tensor(lm.shape), lm), "lm_head mismatch"
 
-        # Verify no trailing bytes
-        remaining_bytes = f.read()
-        assert len(remaining_bytes) == 0, f"Found {len(remaining_bytes)} extra bytes after expected tensors"
+        assert len(f.read()) == 0, "Extra bytes after expected tensors"
 
-    # 3. File size calculation strictly from header metadata
-    head_dim = dim // n_heads
-    kv_dim = n_kv_heads * head_dim
-    calc_elements = (
-        vocab_size * dim  # tok_emb
-        + n_layers
-        * (
-            dim  # input_layernorm
-            + dim * dim  # q_proj
-            + kv_dim * dim  # k_proj
-            + kv_dim * dim  # v_proj
-            + dim * dim  # o_proj
-            + dim  # post_attention_layernorm
-            + hidden_dim * dim  # gate_proj
-            + hidden_dim * dim  # up_proj
-            + dim * hidden_dim  # down_proj
-        )
-        + dim  # final_norm
-        + (vocab_size * dim if not tie_embeddings else 0)  # lm_head
+    kv_dim = n_kv_heads * (dim // n_heads)
+    elements = (
+        vocab_size * dim
+        + n_layers * (dim + dim * dim + 2 * kv_dim * dim + dim * dim + dim
+                      + 3 * hidden_dim * dim)
+        + dim
+        + (0 if tie_embeddings else vocab_size * dim)
     )
-    expected_file_size = HEADER_SIZE_BYTES + calc_elements * 4
-    assert file_size == expected_file_size, (
-        f"File size mismatch: actual {file_size} bytes vs calculated {expected_file_size} bytes"
-    )
+    assert file_size == HEADER_SIZE_BYTES + elements * 4
 
 
-def test_export_weights_default_model(tmp_path):
-    """Test exporting the default stories110M model, skipping if transformers is missing or download fails."""
+@pytest.mark.slow
+def test_export_weights_stories110m(tmp_path):
+    """Full stories110M export (~440 MB, needs network). Run with -m slow."""
     pytest.importorskip("transformers")
     torch = pytest.importorskip("torch")
     from transformers import AutoModelForCausalLM
 
-    model_name = "Xenova/llama2.c-stories110M"
-    out_bin = tmp_path / "stories110M.bin"
-
-    # Pre-check model availability / downloadability
+    name = "Xenova/llama2.c-stories110M"
     try:
-        model = AutoModelForCausalLM.from_pretrained(model_name, torch_dtype=torch.float32)
-    except Exception as exc:
-        pytest.skip(f"Model {model_name} could not be downloaded or loaded: {exc}")
+        model = AutoModelForCausalLM.from_pretrained(name, dtype=torch.float32)
+    except (OSError, ConnectionError) as exc:
+        pytest.skip(f"Model {name} not available: {exc}")
 
-    cfg = model.config
-    sd = model.state_dict()
+    out_bin = tmp_path / "stories110M.bin"
+    proc = subprocess.run([sys.executable, str(SCRIPT_PATH), "--model", name,
+                           "--out", str(out_bin)], capture_output=True, text=True)
+    assert proc.returncode == 0, f"export failed:\n{proc.stderr}"
 
-    # Execute the export script via CLI
-    cmd = [
-        sys.executable,
-        str(SCRIPT_PATH),
-        "--model",
-        model_name,
-        "--out",
-        str(out_bin),
-    ]
-    proc = subprocess.run(cmd, capture_output=True, text=True)
-    if proc.returncode != 0:
-        err_lower = proc.stderr.lower()
-        if any(term in err_lower for term in ["connection", "timeout", "offline", "resolve", "http", "download"]):
-            pytest.skip(f"Export script failed due to network/download issue: {proc.stderr}")
-        pytest.fail(f"export_weights.py failed with exit code {proc.returncode}:\n{proc.stderr}")
-
-    assert out_bin.exists(), "Export script did not create output file"
-    _check_exported_file(out_bin, cfg, sd)
+    # Constants taken from the model's config.json (hand-written on purpose).
+    _check_exported_file(out_bin, model.config, model.state_dict(),
+                         expected_rope_theta=10000.0, expected_rms_eps=1e-5)
 
 
-def test_export_weights_synthetic_untied_with_context_override(tmp_path):
-    """Test with a small local synthetic model (untied lm_head, custom context length)."""
+@pytest.mark.parametrize("tie", [False, True], ids=["untied", "tied"])
+def test_export_weights_synthetic(tmp_path, tie):
+    """Tiny random GQA model; covers tied/untied lm_head and context override."""
     pytest.importorskip("transformers")
-    torch = pytest.importorskip("torch")
+    pytest.importorskip("torch")
     from transformers import LlamaConfig, LlamaForCausalLM
 
     tiny_cfg = LlamaConfig(
-        hidden_size=64,
-        intermediate_size=128,
-        num_hidden_layers=2,
-        num_attention_heads=4,
-        num_key_value_heads=2,
-        vocab_size=100,
-        max_position_embeddings=256,
-        tie_word_embeddings=False,
-        rms_norm_eps=1e-5,
+        hidden_size=64, intermediate_size=128, num_hidden_layers=2,
+        num_attention_heads=4, num_key_value_heads=2, vocab_size=100,
+        max_position_embeddings=256, tie_word_embeddings=tie, rms_norm_eps=1e-5,
     )
     tiny_model = LlamaForCausalLM(tiny_cfg)
-
     model_dir = tmp_path / "tiny_llama"
     tiny_model.save_pretrained(model_dir)
 
     out_bin = tmp_path / "tiny_llama.bin"
-    override_seq_len = 128
+    proc = subprocess.run([sys.executable, str(SCRIPT_PATH), "--model", str(model_dir),
+                           "--out", str(out_bin), "--max-seq-len", "128"],
+                          capture_output=True, text=True)
+    assert proc.returncode == 0, f"export failed:\n{proc.stderr}"
 
-    cmd = [
-        sys.executable,
-        str(SCRIPT_PATH),
-        "--model",
-        str(model_dir),
-        "--out",
-        str(out_bin),
-        "--max-seq-len",
-        str(override_seq_len),
-    ]
-    proc = subprocess.run(cmd, capture_output=True, text=True)
-    assert proc.returncode == 0, f"Script failed on synthetic model: {proc.stderr}"
-
-    _check_exported_file(out_bin, tiny_cfg, tiny_model.state_dict(), expected_max_seq=override_seq_len)
-
+    _check_exported_file(out_bin, tiny_cfg, tiny_model.state_dict(),
+                         expected_rope_theta=10000.0,  # LlamaConfig default
+                         expected_rms_eps=1e-5, expected_max_seq=128)
