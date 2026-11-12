@@ -1,32 +1,90 @@
-# Prerequisites
-*.d
+# ==============================================================================
+# Git Ignore Configuration
+# Project: GPU Scheduling Power & Thermal Study (LLM Inference)
+# ==============================================================================
 
-# Compiled Object files
+# --- Build Outputs & CMake ---
+build/
+cmake-build-*/
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+compile_commands.json
+CTestTestfile.cmake
+_deps/
+*.ninja
+.ninja_*
+Makefile
+
+# --- Compiled Objects & Binaries ---
+*.d
 *.slo
 *.lo
 *.o
 *.obj
-
-# Precompiled Headers
 *.gch
 *.pch
-
-# Compiled Dynamic libraries
 *.so
 *.dylib
 *.dll
-
-# Fortran module files
-*.mod
-*.smod
-
-# Compiled Static libraries
 *.lai
 *.la
 *.a
 *.lib
-
-# Executables
 *.exe
 *.out
 *.app
+
+# --- CUDA / GPU Profiling Outputs & Caches ---
+*.nsys-rep
+*.sqlite
+*.ncu-rep
+*.nvvp
+*.qdrep
+__nv_cuda_cache/
+.nv/
+
+# --- Python & Testing ---
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+dist/
+wheels/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# --- Virtual Environments ---
+.venv/
+venv/
+env/
+ENV/
+
+# --- Jupyter Notebooks ---
+.ipynb_checkpoints/
+
+# --- IDEs & Editors ---
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# --- Operating System Files ---
+.DS_Store
+.DS_Store?
+._*
+Thumbs.db
+.Spotlight-V100
+.Trashes
+
+# --- Logs & Temporary Files ---
+*.log
+*.tmp
+
+# --- Ensure .gitkeep files are always tracked ---
+!.gitkeep
