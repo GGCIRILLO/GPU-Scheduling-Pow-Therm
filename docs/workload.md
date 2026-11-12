@@ -17,3 +17,25 @@ Released versions are immutable: a new prompt set is a new version (`*_v2.txt`,
 ```bash
 python workload/build_prompts.py --version v1   # refuses to overwrite an existing set
 ```
+
+## Generator (T5.2)
+
+`workload/generate.py` writes the `serve` workload CSV (`docs/engine.md`), seeded and
+byte-reproducible; it refuses to overwrite. Leading `#` lines record generator
+version, profile, seed, prompt set + SHA-256, all parameters and the class/prompt of
+every request.
+
+| Profile | Classes | Arrivals |
+| --- | --- | --- |
+| `homogeneous` | all short, `--max-new-short` (32) | Poisson, `--rate` req/s (2.0) |
+| `mixed` | long with prob. `--p-long` (0.5): long prompt + `--max-new-long` (256), else short + 32 | Poisson |
+| `bursty` | as `mixed` | `--burst-size` (8) requests every `--burst-gap` s (4.0), jitter `[0, --burst-jitter)` (0.05 s) |
+
+`--rate 0` puts every request at t = 0 (closed batch). `--weights 1,2,4` draws a
+weight per request (default all 1). The first Poisson arrival is shifted to t = 0.
+The long class needs at most 131 + 256 - 1 = 386 context positions, so
+`serve --max-ctx 512` is enough for the v1 set.
+
+```bash
+python workload/generate.py --profile mixed --seed 1 --n 64 --out results/workloads/mixed_s1.csv
+```
