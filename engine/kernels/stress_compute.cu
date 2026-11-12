@@ -99,3 +99,4 @@ float launch_compute_stress(int num_blocks, int block_size, long long iters)
 
     return ms;
 }
+

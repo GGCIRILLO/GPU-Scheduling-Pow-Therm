@@ -126,3 +126,4 @@ int main(int argc, char** argv) {
            total_kernel_ms / 1000.0, launches);
     return 0;
 }
+

@@ -182,3 +182,4 @@ class TestThrottleSummaryLines:
         stats = ThrottleStats(total_duration_s=42.0, any_throttle_s=0.0)
         lines = throttle_summary_lines(stats)
         assert any("42.00" in l for l in lines)
+

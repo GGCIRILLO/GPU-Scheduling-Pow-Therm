@@ -242,3 +242,4 @@ class TestFmt:
 
     def test_zero(self):
         assert _fmt(0.0) == "0.0"
+

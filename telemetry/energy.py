@@ -201,3 +201,4 @@ def energy_summary(samples: list) -> dict:
         "peak_temp_c": peak_temp,
         "final_temp_c": final_temp,
     }
+

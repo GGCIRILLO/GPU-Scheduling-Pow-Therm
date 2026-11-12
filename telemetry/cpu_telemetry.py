@@ -219,3 +219,4 @@ def cpu_telemetry_summary() -> dict:
         "cpu_temp_c": cpu_temperature_c(),
         "cpu_governors": all_governors(),
     }
+

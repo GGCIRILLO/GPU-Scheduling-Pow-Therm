@@ -206,3 +206,4 @@ class TestEnergySummary:
         samples = _make_samples([80.0] * 11, duration_s=10.0)
         result = energy_summary(samples)
         assert result["energy_per_token_j"] is None
+

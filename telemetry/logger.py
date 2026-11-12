@@ -489,3 +489,4 @@ def load_csv(path: str | Path) -> tuple[dict[str, str], list[dict[str, str]]]:
         rows.append(dict(row))
 
     return meta, rows
+

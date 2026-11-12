@@ -98,3 +98,4 @@ float launch_memory_stress(size_t size_bytes, int block_size, int rounds)
 
     return ms;
 }
+
