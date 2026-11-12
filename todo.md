@@ -13,20 +13,12 @@ Living task tracker. Update it at the end of every work session.
 
 ## RESUME HERE
 
-- **Current milestone:** M1 ✅ (all GPU-independent tasks done; GPU-dependent items T1.6 real run + T1.8 deferred)
-- **Current task:** Next is M2 — Base inference engine (T2.1 choose model and export weights)
-- **Last session:** 2026-11-12 — completed M1 prototype on Mac (no GPU):
-  - T1.1: `telemetry/logger.py` — NvmlLogger background thread, DeviceCapabilities probe, CSV writer with metadata comments, `load_csv()` round-trip
-  - T1.2: `telemetry/energy.py` — `trapezoid_energy()`, `cross_check_energy()`, `energy_summary()`
-  - T1.3: `telemetry/throttle.py` — bitmask decoder, `compute_throttle_stats()`, `throttle_summary_lines()`
-  - T1.4: `telemetry/cpu_telemetry.py` — RAPL, hwmon temperature, cpu governor (Linux; gracefully skipped on Mac)
-  - T1.5: `engine/kernels/stress_compute.cu`, `stress_memory.cu`, `stress_runner.cu` — FMA and streaming-copy stress kernels with CLI runner
-  - T1.6: `scripts/calibrate.py` — idle/compute/memory phases, writes `results/raw/calibration_*.csv` and `docs/calibration.md`
-  - T1.7: `scripts/cooldown.py` — Python cooldown with stable-window guard and JSON output
-  - Tests: 64 passed (0 failures) on Mac: `tests/test_telemetry_logger.py`, `test_telemetry_energy.py`, `test_telemetry_throttle.py`
-- **Next action:** Start M2 — T2.1: pick small decoder model, write `scripts/export_weights.py`
-- **Blockers:** GPU of the professor not yet assigned (TBD); no local GPU (MacBook M2, arm64); cloud GPU setup deferred by choice
-- **Environment status:** local GPU? [ ] (Mac, no NVIDIA) / cloud GPU? [ ] (deferred) / final machine? [ ]
+- **Current milestone:** M2 (Base inference engine)
+- **Current task:** T2.2 Tokenizer bridge, then T2.3 CUDA utilities
+- **Last session:** 2026-11-12 — completed T2.1: `scripts/export_weights.py` and `tests/test_export_weights.py` (66 total tests passing).
+- **Next action:** Implement T2.2 (tokenizer bridge in Python) and T2.3 (`engine/include/cuda_utils.h`)
+- **Blockers:** Access to professor's RTX 4070 pending; dev continues locally on Mac (CPU/numerical verification)
+- **Environment status:** local GPU? [ ] (Mac) / cloud GPU? [ ] (deferred) / final machine? [x] RTX 4070 (Ada, CC 8.9, 12 GB), access pending
 
 ---
 
@@ -116,9 +108,10 @@ Core path: M0 -> M6. If M2 blocks, use PyTorch as a temporary engine so M3-M6 ca
 
 ## M2 — Base inference engine (single request)
 
-- [ ] **T2.1 Choose model and export weights**
+- [x] **T2.1 Choose model and export weights**
   - Small decoder (GPT-2 small or minimal Llama-style). Export script `scripts/export_weights.py` to a simple binary with a header (dims, dtype).
   - Make model size and max context configurable.
+  - Done 2026-11-12: Selected `Xenova/llama2.c-stories110M`; implemented `scripts/export_weights.py` (Llama binary layout with `<12i2f` header, FP32 row-major tensors); verified with `tests/test_export_weights.py` (deserialization, magic/dims check, `np.array_equal` with PyTorch state_dict, and exact file size check against header formula).
 - [ ] **T2.2 Tokenizer bridge**
   - Tokenize in Python, pass ids via file/stdin to the engine; detokenize output.
 - [ ] **T2.3 CUDA utilities** (`engine/include/cuda_utils.h`)
@@ -226,10 +219,12 @@ Core path: M0 -> M6. If M2 blocks, use PyTorch as a temporary engine so M3-M6 ca
 
 ## Decisions log
 
-| Date       | Decision                                                                             | Reason                                                                 |
-| ---------- | ------------------------------------------------------------------------------------ | ---------------------------------------------------------------------- |
-| 2026-11-12 | Develop M0-M1 prototypes on Mac (arm64, no NVIDIA GPU); defer cloud GPU setup (T0.7) | No local GPU; CUDA targets are skipped by CMake when `nvcc` is missing |
-| 2026-11-12 | Warning flags applied to host C++ only via `$<COMPILE_LANGUAGE:CXX>`                 | `nvcc` does not accept `-Wall -Wextra -Wpedantic` directly             |
+| Date       | Decision                                                                                                     | Reason                                                                 |
+| ---------- | ------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------- |
+| 2026-11-12 | Develop M0-M1 prototypes on Mac (arm64, no NVIDIA GPU); defer cloud GPU setup (T0.7)                         | No local GPU; CUDA targets are skipped by CMake when `nvcc` is missing |
+| 2026-11-12 | Warning flags applied to host C++ only via `$<COMPILE_LANGUAGE:CXX>`                                         | `nvcc` does not accept `-Wall -Wextra -Wpedantic` directly             |
+| 2026-11-12 | M2 model = Xenova/llama2.c-stories110M (MHA, 12 layers, dim 768); engine keeps n_kv_heads parametric for GQA |                                                                        |
+| 2026-11-12 | Final machine = professor's RTX 4070                                                                         |                                                                        |
 
 ## Open questions
 
