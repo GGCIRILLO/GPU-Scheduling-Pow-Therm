@@ -68,41 +68,70 @@ struct WeightView {
 WeightView make_weight_view(const ModelConfig& cfg, const float* base);
 size_t expected_num_floats(const ModelConfig& cfg);
 
-// Single-request Llama forward pass on top of an abstract Backend.
-// Owns the device copy of the weights, the KV cache and all activations.
-//
-// KV cache layout (per layer): [max_ctx, kv_dim], row t = key/value of position t.
+// One request's KV cache: K and V buffers [n_layers, max_ctx, kv_dim] in backend
+// memory, plus the number of positions already stored (T3.2).
+struct KvSlot {
+    float* k = nullptr;
+    float* v = nullptr;
+    int len = 0;      // cached positions; the next token goes to position `len`
+    int max_ctx = 0;
+};
+
+// Fixed pool of KV slots, preallocated once (T3.2). Each admitted request owns one
+// slot until completion. acquire() returns -1 when every slot is in use, so the
+// caller can keep the request waiting instead of failing. Construction checks free
+// backend memory and throws a clear error if the pool does not fit.
+class KvCachePool {
+public:
+    KvCachePool(Backend& be, const ModelConfig& cfg, int n_slots, int max_ctx);
+    ~KvCachePool();
+    KvCachePool(const KvCachePool&) = delete;
+    KvCachePool& operator=(const KvCachePool&) = delete;
+
+    int acquire();             // slot index, or -1 if exhausted
+    void release(int slot);    // resets len to 0; throws on double release
+    KvSlot& slot(int i);
+    int capacity() const { return (int)slots_.size(); }
+    int in_use() const;
+    int max_ctx() const { return max_ctx_; }
+    static size_t bytes_per_slot(const ModelConfig& cfg, int max_ctx);
+
+private:
+    Backend& be_;
+    int max_ctx_;
+    std::vector<KvSlot> slots_;
+    std::vector<bool> used_;
+};
+
+// Llama forward pass on top of an abstract Backend. Owns the device copy of the
+// weights and the activation buffers (shared by all requests: steps run one at a
+// time); the KV cache is passed per call, so many requests can be interleaved.
 class Model {
 public:
-    // max_ctx <= cfg.max_seq_len; max_chunk = max number of tokens per forward call.
-    Model(Backend& be, const HostWeights& hw, int max_ctx, int max_chunk);
+    // max_chunk = max number of tokens per forward call (prefill chunk size).
+    Model(Backend& be, const HostWeights& hw, int max_chunk);
     ~Model();
     Model(const Model&) = delete;
     Model& operator=(const Model&) = delete;
 
-    // Runs `n` tokens starting at absolute position `pos0` (pos0 == cached length).
+    // Runs `n` tokens at positions kv.len .. kv.len+n-1 and appends their K/V to `kv`.
     // n > 1 uses the matmul (prefill) path, n == 1 the matvec (decode) path.
-    // Appends K/V to the cache. Writes the logits of the LAST token into
-    // `logits_host` (vocab floats, host memory) if non-null and returns argmax.
-    int forward(const int* tokens_host, int n, int pos0, float* logits_host);
+    // Writes the logits of the LAST token into `logits_host` (vocab floats) if
+    // non-null and returns argmax (greedy next token).
+    int forward(KvSlot& kv, const int* tokens_host, int n, float* logits_host);
 
-    // Forget the cached context (next forward must start at pos0 = 0).
-    void reset() { cached_len_ = 0; }
-    int cached_len() const { return cached_len_; }
     const ModelConfig& config() const { return cfg_; }
+    int max_chunk() const { return max_chunk_; }
+    Backend& backend() { return be_; }
 
 private:
     void linear(float* out, const float* x, const float* w, int n, int out_f, int in_f);
 
     Backend& be_;
     ModelConfig cfg_;
-    int max_ctx_, max_chunk_;
-    int cached_len_ = 0;
+    int max_chunk_;
     float* d_weights_ = nullptr;
     WeightView w_;
-    // KV cache: one buffer, layer l starts at l * max_ctx * kv_dim.
-    float* k_cache_ = nullptr;
-    float* v_cache_ = nullptr;
     // Activations sized for max_chunk tokens.
     float *x_, *h_, *q_, *att_, *ffn_g_, *ffn_u_, *logits_;
     int* d_tokens_ = nullptr;

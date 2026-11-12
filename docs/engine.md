@@ -10,7 +10,11 @@ context 1024). The engine itself is model-agnostic for Llama-style checkpoints
 | Path | Content |
 | --- | --- |
 | `engine/include/backend.h` | Abstract `Backend`: memory + one virtual method per operator |
-| `engine/include/model.h`, `src/model.cpp` | Weight-file loader, `Model::forward` (prefill/decode), KV cache |
+| `engine/include/model.h`, `src/model.cpp` | Weight-file loader, `Model::forward` (prefill/decode) on a `KvSlot`, `KvCachePool` |
+| `engine/include/request.h` | `InferenceRequest` (M3): prompt, generated ids, KV slot, phase, timestamps |
+| `engine/include/executor.h`, `src/executor.cpp` | `StepExecutor::run_step`: one prefill chunk or N decode tokens |
+| `engine/include/dispatcher.h`, `src/dispatcher.cpp` | Multi-request loop over a `sched::Policy`, CSV writers |
+| `engine/src/serve_main.cpp` | `serve` CLI: workload CSV -> per-request/step/decision CSVs |
 | `engine/src/cpu_backend.cpp` | Reference CPU implementation of every operator |
 | `engine/src/cuda_backend.cu` | `Backend` that launches the CUDA kernels on one stream |
 | `engine/kernels/*.cu`, `kernels.h` | CUDA kernels + host launchers |
@@ -101,6 +105,49 @@ python scripts/tokenizer_bridge.py run --engine build/engine/llm \
     --weights results/weights/stories110M.bin --backend cuda --text "Once upon a time" --max-new 64
 ```
 
+## Multi-request serving (M3)
+
+```
+arrivals (workload CSV, arrival_s) --> admission FIFO --(free KV slot)--> sched::Policy
+                                                                              | pick_next
+                                StepExecutor.run_step(req) <------------------+
+                                  prefill chunk | N decode tokens, synchronised, timed
+                                              --> on_step_done(tokens) / on_complete + release slot
+```
+
+* `KvCachePool` (`model.h`): `--max-concurrent` slots of `max_ctx` positions, allocated
+  once; `acquire()` returns -1 when full (the request stays in the admission queue). Free
+  device memory is checked before allocating.
+* `InferenceRequest` (`request.h`) extends `sched::Request` with prompt, generated ids,
+  KV slot, phase and timestamps.
+* `StepExecutor` (`executor.h`): a prefill step consumes one chunk; the last chunk emits
+  the first token. A decode step generates up to `--decode-tokens` tokens (stops at EOS
+  / `max_new_tokens`). Each step ends with a backend synchronise.
+* `Dispatcher` (`dispatcher.h`): the loop above; sleeps until the next arrival when idle
+  (logged as an idle decision). Policy and admission decisions are described in
+  `docs/decisions.md`.
+
+```bash
+build/engine/serve --model results/weights/stories110M.bin --workload wl.csv \
+    --policy eevdf --backend cuda --max-concurrent 8 --prefill-chunk 64 --decode-tokens 1 \
+    --out-dir results/raw --run-id eevdf_mixed_r1
+```
+
+Workload CSV (header required, `prompt_ids` space separated):
+`id,arrival_s,max_new_tokens,weight,slice,prompt_ids`. `slice = 0` means the EEVDF default.
+Policy flags: `--rr-quantum`, `--cfs-min-granularity`, `--cfs-sched-latency`,
+`--eevdf-slice`, `--eevdf-run-to-parity 0|1`; `--eos ID` stops a request early.
+
+Outputs (refuses to overwrite; each file starts with `#` metadata lines):
+
+| File | Columns |
+| --- | --- |
+| `<run_id>_requests.csv` | id, arrival_s, admit_s, first_run_s, first_token_s, complete_s, queue_wait_s, ttft_s, latency_s, prompt_tokens, generated_tokens, decode_tok_s, steps, preemptions, service, busy_s, weight, slice, final_vruntime, output_ids |
+| `<run_id>_steps.csv` | t_start, t_end, request_id, kind (prefill/decode), tokens_processed, tokens_generated, kv_len_after, runnable |
+| `<run_id>_decisions.csv` | `sched::DecisionLog` format (time, policy state, chosen request, queue length) |
+
+stdout: JSON summary (makespan, tokens, steps, switches, idle waits, busy time, throughput).
+
 ## Tests
 
 ```bash
@@ -115,3 +162,8 @@ python scripts/validate_e2e.py --weights results/weights/stories110M.bin \
 * `tests/test_engine_e2e.py`: tiny random Llama (GQA, tied/untied) exported and run
   end to end; logits of every step vs HF (teacher forcing) within `1e-4`, identical
   greedy tokens, chunked prefill equals single prefill, error handling.
+* `engine/tests/test_m3.cpp` (ctest `engine_m3`): KV pool, step chunking, EOS, dispatcher
+  invariants, interleaved == sequential for every policy (tiny random model, CPU).
+* `tests/test_dispatcher.py`: `serve` end to end (T3.6): 8 requests under fifo/rr/cfs/eevdf
+  give the same tokens as single-request `llm`; KV pool limit, arrivals, context overflow,
+  no-overwrite, EOS.

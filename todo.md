@@ -13,12 +13,12 @@ Living task tracker. Update it at the end of every work session.
 
 ## RESUME HERE
 
-- **Current milestone:** M2 code complete (CUDA validation pending on GPU); M4 done (policies + tests); next M3.
-- **Last session:** 2026-11-12 (branch `m2-dev`):
-  - M2: engine with `Backend` interface (CPU reference + CUDA), all kernels, forward pass, KV cache, tokenizer bridge, `llm` / `llm_ops` CLIs. CPU backend: 35 operator tests + 13 end-to-end tests vs PyTorch/HF pass; stories110M 20/20 prompts PASS (`docs/validation_cpu.md`). CUDA: compiles with nvcc 13.5 for sm_89 and links; not executed yet (no GPU).
-  - M4: FIFO, RR, CFS-like, EEVDF + decision log + simulator; 25 C++ tests pass.
+- **Current milestone:** M2 code complete (CUDA validation pending on GPU); M3 done; M4 done; next M5.
+- **Last session:** 2026-11-12 (branch `m3`):
+  - M3: `KvCachePool` (preallocated per-slot KV, clean exhaustion), `InferenceRequest`, `StepExecutor` (prefill chunk / N decode tokens), `Dispatcher` (arrivals -> FIFO admission on free KV slots -> policy -> step -> metrics), `serve` CLI writing `_requests.csv`, `_steps.csv`, `_decisions.csv`. 7 C++ tests (`engine/tests/test_m3.cpp`) + `tests/test_dispatcher.py`: interleaved outputs under all 4 policies == single-request `llm` outputs. Full suite: 121 passed, 46 skipped (CUDA), CUDA build compiles.
+  - Earlier: M2 engine (CPU validated vs HF, CUDA compile-only), M4 policies (25 C++ tests).
 - **Next action (on the GPU):** `cmake -S . -B build -DCMAKE_CUDA_ARCHITECTURES=89 && cmake --build build -j && ENGINE_BUILD_DIR=build pytest -q && python scripts/validate_e2e.py --weights results/weights/stories110M.bin --engine build/engine/llm --backend cuda --env final`
-- **Next action (no GPU needed):** M3 — `Request` + KV cache manager + step API + dispatcher using `sched::Policy` and `DecisionLog`.
+- **Next action (no GPU needed):** M5 — workload generator emitting the `serve` workload CSV (`docs/engine.md`) + harness around `serve` and the telemetry logger.
 - **Blockers:** access to the professor's RTX 4070 pending.
 - **Environment status:** local GPU? [ ] (Mac) / cloud GPU? [ ] (deferred) / final machine? [x] RTX 4070 (Ada, CC 8.9, 12 GB), access pending
 
@@ -31,7 +31,7 @@ Living task tracker. Update it at the end of every work session.
 | M0  | Structure and environment              | [~]    | no                      |
 | M1  | Telemetry and calibration              | [~]    | prototype no, final yes |
 | M2  | Base inference engine                  | [~]    | no                      |
-| M3  | Multi-request step execution           | [ ]    | no                      |
+| M3  | Multi-request step execution           | [x]    | no                      |
 | M4  | Scheduling policies                    | [x]    | no                      |
 | M5  | Workload and harness                   | [ ]    | run: yes                |
 | M6  | Analysis                               | [ ]    | data: yes               |
@@ -145,18 +145,19 @@ Core path: M0 -> M6. If M2 blocks, use PyTorch as a temporary engine so M3-M6 ca
 
 ## M3 — Multi-request execution
 
-- [ ] **T3.1 `Request` struct** (`engine/include/request.h`)
+- [x] **T3.1 `Request` struct** (`engine/include/request.h`)
   - Fields: id, prompt tokens, generated tokens, position, KV cache handle, arrival, weight, slice, vruntime, deadline, state, timestamps.
-- [ ] **T3.2 KV cache manager**
+- [x] **T3.2 KV cache manager**
   - Preallocate per request up to configured max context; free on completion; fail cleanly when memory is exhausted.
-- [ ] **T3.3 Step API**
+- [x] **T3.3 Step API**
   - `run_step(request, n_tokens)` for a prefill chunk or N decode tokens; returns tokens produced and elapsed time.
-- [ ] **T3.4 Dispatcher loop**
+- [x] **T3.4 Dispatcher loop**
   - Queue of arrivals, calls `policy.pick_next()`, runs the step, synchronizes, calls `on_step_done`.
-- [ ] **T3.5 Per-request metrics**
+- [x] **T3.5 Per-request metrics**
   - Arrival, first-token time (TTFT), completion, tokens/s, number of preemptions.
-- [ ] **T3.6 Interleaving correctness test**
+- [x] **T3.6 Interleaving correctness test**
   - Run 8 requests interleaved and sequentially; outputs must be identical.
+  - Done 2026-11-12: `engine/tests/test_m3.cpp` (ctest `engine_m3`) and `tests/test_dispatcher.py` (cpu; cuda cases run on the GPU machine). See `docs/engine.md` "Multi-request serving".
 
 ---
 
@@ -172,9 +173,9 @@ Core path: M0 -> M6. If M2 blocks, use PyTorch as a temporary engine so M3-M6 ca
 - [x] **T4.6 Unit tests on synthetic queues** (`scheduler/tests/`, deterministic simulator `scheduler/include/sim.h`)
   - Expected service order for each policy on hand-computed cases; no starvation; weighted share approximates weights.
   - Done 2026-11-12: 25 tests pass (ctest + `tests/test_scheduler_cpp.py`).
-- [~] **T4.7 Decision log**
+- [x] **T4.7 Decision log**
   - Every decision logged: time, chosen request, policy state, queue length. Output CSV in `results/raw/`.
-  - Status: `DecisionLog` (`scheduler/include/decision_log.h`) done and tested; wiring into the real dispatcher is part of M3 (T3.4).
+  - Status: `DecisionLog` (`scheduler/include/decision_log.h`) done and tested; wired into the M3 dispatcher; `serve` writes `<run_id>_decisions.csv`.
 - [x] **T4.8 Document the policies** in `docs/policies.md` (and state they are request-level re-implementations, not the kernel schedulers).
 
 ---

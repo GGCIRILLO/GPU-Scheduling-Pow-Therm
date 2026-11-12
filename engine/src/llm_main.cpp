@@ -61,7 +61,9 @@ int main(int argc, char** argv) {
         if ((int)prompt.size() + max_new > max_ctx) throw std::runtime_error("prompt + max-new exceeds --max-ctx");
 
         auto be = make_backend(a.str("backend", "cpu"), (int)a.integer("device", 0));
-        Model model(*be, hw, max_ctx, chunk);
+        Model model(*be, hw, chunk);
+        KvCachePool pool(*be, hw.cfg, 1, max_ctx);
+        KvSlot& kv = pool.slot(pool.acquire());
         const int vocab = hw.cfg.vocab_size;
         std::vector<float> logits(vocab), all_logits;
         const bool dump = a.has("dump-logits");
@@ -73,7 +75,7 @@ int main(int argc, char** argv) {
         for (size_t p = 0; p < prompt.size(); p += chunk) {
             const int n = (int)std::min<size_t>(chunk, prompt.size() - p);
             const bool last = p + n >= prompt.size();
-            next = model.forward(prompt.data() + p, n, (int)p, last && dump ? logits.data() : nullptr);
+            next = model.forward(kv, prompt.data() + p, n, last && dump ? logits.data() : nullptr);
         }
         be->synchronize();
         const double prefill_ms = std::chrono::duration<double, std::milli>(clk::now() - t0).count();
@@ -85,7 +87,7 @@ int main(int argc, char** argv) {
             gen.push_back(next);
             if (next == eos || s + 1 == max_new) break;
             auto ts = clk::now();
-            next = model.forward(&gen.back(), 1, model.cached_len(), dump ? logits.data() : nullptr);
+            next = model.forward(kv, &gen.back(), 1, dump ? logits.data() : nullptr);
             be->synchronize();
             step_ms.push_back(std::chrono::duration<double, std::milli>(clk::now() - ts).count());
             if (dump) all_logits.insert(all_logits.end(), logits.begin(), logits.end());
