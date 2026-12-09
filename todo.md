@@ -13,7 +13,7 @@ Living task tracker. Update it at the end of every work session.
 
 ## RESUME HERE
 
-- **Current milestone:** Developing M2–M6 on the updated PyTorch-first architecture (M0–M1 updated for RTX 4070 + PyTorch calibration)
+- **Current milestone:** M0–M4 implemented and verified on CPU (86 tests passing); next is M5 (workload generator + append-only experiment harness) and M6 (analysis + plots)
 - **Target GPU:** NVIDIA GeForce RTX 4070 (Desktop, 12 GB VRAM, `sm_89`, 504.2 GB/s, 36 MB L2, 200 W TDP) accessed via SSH (Prof. Cattaneo)
 - **Selected model pair (BF16, ungated, verified in `docs/models.md`):**
   - `baseline` (comfortable fit): `Qwen/Qwen2.5-3B-Instruct` (3.09B, ~5.75 GiB weights, 36 KiB/tok KV cache)
@@ -32,7 +32,7 @@ Living task tracker. Update it at the end of every work session.
 | M1  | Telemetry and calibration (NVML + PyTorch)       | [~]    | code done, final run    |
 | M2  | PyTorch step-level inference engine              | [x]    | CPU parity no, GPU yes  |
 | M3  | Multi-request step execution & KV cache manager  | [x]    | CPU tests no, GPU yes   |
-| M4  | Request-level scheduling policies                | [~]    | no                      |
+| M4  | Request-level scheduling policies                | [x]    | no                      |
 | M5  | Workload generator and experiment harness        | [~]    | code no, final run yes  |
 | M6  | Analysis, statistics, and plotting               | [~]    | code no, final data yes |
 | M7  | Optional extension: custom CUDA C++ backend      | [ ]    | yes (time permitting)   |
@@ -97,22 +97,22 @@ Core path: M0 → M6 → M8 (on RTX 4070). M7 (custom CUDA C++ backend behind `I
   - Isolated per-request KV cache storage, exact byte-level accounting, configurable `max_kv_cache_gb` guard, clean free on completion.
 - [x] **T3.3 Multi-request `Dispatcher`** (`engine/dispatcher.py`)
   - Handles arrival scheduling (immediate/burst or timed), concurrency admission window, invokes `policy.pick_next()`, executes `prefill_chunk` or `decode_step`, synchronizes GPU, logs decisions, updates policy state, computes per-request metrics.
-- [ ] **T3.4 Interleaving correctness test** (`tests/test_interleaving.py`)
+- [x] **T3.4 Interleaving correctness test** (`tests/test_interleaving.py`)
   - Run 8 concurrent requests under FIFO, RR, CFS, and EEVDF; assert generated tokens are bit-for-bit identical across all policies and match sequential `model.generate()`.
 
 ---
 
 ## M4 — Request-level scheduling policies
 
-- [ ] **T4.1 Policy interface & factory** (`scheduler/base.py`)
+- [x] **T4.1 Policy interface & factory** (`scheduler/base.py`)
   - `SchedulingPolicy` ABC (`on_arrival`, `pick_next`, `on_step_done`, `on_complete`, `snapshot_state`), `ScheduleDecision`, `create_policy(name, cfg)`.
-- [ ] **T4.2 FIFO** (`scheduler/fifo.py`) — run-to-completion, no preemption.
-- [ ] **T4.3 Round Robin** (`scheduler/round_robin.py`) — configurable `quantum_tokens`, rotates request after each prefill chunk or decode quantum.
-- [ ] **T4.4 CFS-like** (`scheduler/cfs.py`) — weighted `vruntime`, `min_vruntime` arrival placement, configurable `min_granularity_tokens` and `prefill_token_cost`.
-- [ ] **T4.5 EEVDF** (`scheduler/eevdf.py`) — exact zero-lag system virtual time `V`, per-request `lag`, eligibility (`v_i <= V`), virtual deadline `d_i = v_i + slice * w0 / w_i`, earliest eligible deadline selection.
-- [ ] **T4.6 Decision logger** (`scheduler/decision_log.py`) — append-only CSV logging every decision with monotonic timestamp and policy state.
-- [ ] **T4.7 Policy unit tests** (`tests/test_policies.py`) — hand-computed traces, lag conservation, weighted share fairness, short-slice responsiveness, starvation freedom.
-- [ ] **T4.8 Policy documentation** (`docs/policies.md`) — mathematical formulation and explicit statement that these are user-space request-level re-implementations.
+- [x] **T4.2 FIFO** (`scheduler/fifo.py`) — run-to-completion, no preemption.
+- [x] **T4.3 Round Robin** (`scheduler/round_robin.py`) — configurable `quantum_tokens`, rotates request after each prefill chunk or decode quantum.
+- [x] **T4.4 CFS-like** (`scheduler/cfs.py`) — weighted `vruntime`, `min_vruntime` arrival placement, configurable `min_granularity_tokens` and `prefill_token_cost`.
+- [x] **T4.5 EEVDF** (`scheduler/eevdf.py`) — exact zero-lag system virtual time `V`, per-request `lag`, eligibility (`v_i <= V`), virtual deadline `d_i = v_i + slice * w0 / w_i`, earliest eligible deadline selection.
+- [x] **T4.6 Decision logger** (`scheduler/decision_log.py`) — append-only CSV logging every decision with monotonic timestamp and policy state.
+- [x] **T4.7 Policy unit tests** (`tests/test_policies.py`) — hand-computed traces, lag conservation, weighted share fairness, short-slice responsiveness, starvation freedom.
+- [x] **T4.8 Policy documentation** (`docs/policies.md`) — mathematical formulation and explicit statement that these are user-space request-level re-implementations.
 
 ---
 
