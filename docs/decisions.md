@@ -1,0 +1,69 @@
+# Architecture & Experimental Decisions Log
+
+This document records major technical and methodological decisions per `AGENTS.md`.
+
+---
+
+## D1 — Primary Inference Engine: Step-Level PyTorch + Pluggable Backend Interface
+
+- **Date:** 2026-12-09
+- **Decision:** Build the primary step-level LLM inference engine in Python on top of PyTorch and Hugging Face Transformers (bypassing `model.generate()`), placed behind an abstract `engine/backend.py::InferenceBackend` interface. Defer custom CUDA C++ inference kernels (RMSNorm, matvec, KV-cache attention) to optional Milestone M7 behind the same interface.
+- **Rationale:**
+  - Directly aligns with the approved course proposal (Embedded Systems + Advanced Operating Systems).
+  - Unblocks M2–M6 end-to-end experimentation on the RTX 4070 without risking schedule slip in low-level kernel bring-up.
+  - Preserves exact numerical parity against standard `model.generate()` and allows apples-to-apples comparison if a custom CUDA C++ backend is added later in M7.
+- **Consequences:**
+  - Request state, KV-cache lifecycle management, scheduling policies (`FIFO`, `RR`, `CFS`, `EEVDF`), and dispatcher run in Python.
+  - Every engine step (`prefill_chunk` or `decode_step`) synchronizes the GPU (`torch.cuda.synchronize()`) so step latency, TTFT, and NVML telemetry boundaries are accurate.
+  - `CMakeLists.txt` and `engine/kernels/` remain intact for optional M7 CUDA work.
+
+---
+
+## D2 — Target GPU & Model Pair Selection (RTX 4070, 12 GB VRAM)
+
+- **Date:** 2026-12-09
+- **Decision:** Target desktop **NVIDIA GeForce RTX 4070 (12 GB GDDR6X VRAM, Ada Lovelace `sm_89`, 504.2 GB/s bandwidth, 36 MB L2, 200 W TDP)** accessed over SSH. Use two ungated native-BF16 decoder-only models plus an offline synthetic debug model:
+  1. **Baseline (comfortable fit):** `Qwen/Qwen2.5-3B-Instruct` (BF16, 3.09B params, ~5.75 GiB weights, 36 KiB/token KV cache).
+  2. **Stress model:** `Qwen/Qwen3-4B-Instruct-2507` (BF16, 4.02B params, ~7.49 GiB weights, 144 KiB/token KV cache — 4× KV cache per token).
+  3. **Debug/CI model:** Offline tiny synthetic `Qwen2ForCausalLM` initialized in-memory (`models.debug` in `config.yaml`).
+- **Rationale:**
+  - Both real models are **ungated** (no Hugging Face license gate or token required on the SSH machine) and use standard built-in `transformers` architectures (`Qwen2ForCausalLM` and `Qwen3ForCausalLM`, no `trust_remote_code`).
+  - Staying in pure native **BF16** for both models avoids `bitsandbytes` INT8/NF4 dequantization overhead, preserving clean compute-bound prefill vs. memory-bound decode behaviour. Note that a 7B 4-bit model (~4.5 GiB) actually uses *less* VRAM and memory bandwidth per token than a 3B BF16 model, whereas `Qwen3-4B-Instruct-2507` in BF16 pushes total VRAM to ~10.5–10.8 GiB (~90% of 12 GB) at 16 concurrent requests × 1024 tokens and exerts 4× higher per-token KV-cache pressure.
+  - See `docs/models.md` for full byte-level derivations and concurrency limits.
+
+---
+
+## D3 — Deterministic Greedy Decoding & Interleaving Parity
+
+- **Date:** 2026-12-09
+- **Decision:** Use deterministic greedy decoding (`argmax`, `do_sample=False`) for all scheduling benchmarks and require:
+  1. Single-request chunked prefill + step-level decode matches `model.generate(do_sample=False)` token-for-token.
+  2. Multi-request interleaved execution under FIFO, RR, CFS, and EEVDF produces identical per-request token sequences to sequential execution.
+- **Rationale:** Guarantees that total computational work (exact token counts per prompt and generation) is conserved across policies (RQ1–RQ4), isolating scheduling effects from stochastic output-length variance.
+
+---
+
+## D4 — Auto-Detection & Graceful Degradation on Target SSH Machine
+
+- **Date:** 2026-12-09
+- **Decision:** Auto-detect GPU capabilities, NVML counters (power, cumulative energy, throttle reasons, power-limit control), Linux RAPL/hwmon telemetry, CPU scaling governors, and Hugging Face network/cache availability at runtime. Never crash when unprivileged or on CPU-only development machines.
+- **Rationale:** Final SSH privilege level (e.g. `sudo` for `nvidia-smi -pl` or `cpupower`) is not assumed in advance. Every capability flag and system state (governor, power limit, competing GPU processes) is logged in `docs/env_<hostname>.md` and run metadata so experimental conditions remain auditable.
+
+---
+
+## D5 — Calibration via PyTorch Synthetic Workloads (Primary) + Optional CUDA Kernels
+
+- **Date:** 2026-12-09
+- **Decision:** Add native PyTorch synthetic compute-bound (BF16/FP32 GEMM matmul) and memory-bound (large-buffer streaming copy/elementwise) stress workloads directly to `scripts/calibrate.py --mode pytorch`, while preserving `--mode cuda` for the optional `stress_runner` CUDA binary.
+- **Rationale:** Matches Section 6 of the proposal ("two synthetic PyTorch stress workloads (compute-bound matmul and memory-bound memory/elementwise operations) for telemetry calibration") and removes the requirement to compile CUDA binaries before running GPU calibration on the RTX 4070.
+
+---
+
+## D6 — Scheduling Cost Model & EEVDF Zero-Lag Invariant
+
+- **Date:** 2026-12-09
+- **Decision:**
+  - All four policies (`fifo`, `rr`, `cfs`, `eevdf`) operate on request-level steps (one prefill chunk of up to `prefill_chunk_size` tokens or one decode turn of up to `quantum` tokens).
+  - For CFS-like and EEVDF accounting, prefill tokens can be weighted relative to decode tokens (`prefill_token_cost`, configurable in `config.yaml`, default `0.25` to reflect that chunked prefill amortizes weight reads across many tokens vs. 1 token/read in decode; setting `1.0` reverts to raw token counts).
+  - EEVDF maintains system virtual time $$V$$ as the exact weight-averaged virtual runtime of active requests ($$V = \frac{\sum w_j v_j}{\sum w_j}$$, matching Linux 6.6 `avg_vruntime`), guaranteeing exact zero-sum lag conservation and that at least one active request is always eligible ($$v_i \le V$$).
+- **Rationale:** Prevents floating-point eligibility deadlocks, ensures late arrivals enter with zero lag (immediately eligible without starving running requests), and accurately models the cost difference between chunked prefill and autoregressive decode. See `docs/policies.md`.

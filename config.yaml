@@ -1,6 +1,7 @@
 # ==============================================================================
 # Experiment Configuration
 # Project: GPU Scheduling Power & Thermal Study (LLM Inference)
+# Target Final GPU: NVIDIA GeForce RTX 4070 (12 GB VRAM, Ada Lovelace sm_89)
 # ==============================================================================
 
 project:
@@ -8,55 +9,131 @@ project:
   seed: 42
   repetitions: 5
 
-# Inference Engine & Model Parameters
-model:
-  name: "llama-small-ref"
-  hidden_dim: 2048
-  num_heads: 16
-  num_kv_heads: 16
-  num_layers: 16
-  vocab_size: 32000
-  max_seq_len: 2048
-  dtype: "fp32"  # Baseline precision for numerical validation
+# Model profiles (all ungated, native BF16 on RTX 4070; see docs/models.md)
+# Select via --model baseline|stress|debug (defaults to active_profile)
+models:
+  active_profile: "baseline"
 
-# Scheduling Policies
-# Granularity: request-level (decode step or prefill chunk)
+  baseline:
+    # Comfortable fit (~3B class, ~5.75 GiB weights, 36 KiB/tok KV cache)
+    # Est. VRAM @ 16 concurrent reqs x 1024 tokens: ~7.1 GiB / 12.0 GiB
+    model_id: "Qwen/Qwen2.5-3B-Instruct"
+    dtype: "bfloat16"
+    max_seq_len: 2048
+    prefill_chunk_size: 256
+    decode_step_tokens: 16
+    max_kv_cache_gb: 4.5          # Safety ceiling for per-request KV caches
+    local_files_only: false       # Set true if weights are pre-cached offline
+    attn_implementation: "sdpa"
+
+  stress:
+    # Stress model (~4B class, ~7.49 GiB weights, 144 KiB/tok KV cache = 4x KV pressure)
+    # Est. VRAM @ 16 concurrent reqs x 1024 tokens: ~10.5-10.8 GiB / 12.0 GiB
+    model_id: "Qwen/Qwen3-4B-Instruct-2507"
+    dtype: "bfloat16"
+    max_seq_len: 2048
+    prefill_chunk_size: 256
+    decode_step_tokens: 16
+    max_kv_cache_gb: 3.5          # Leaves headroom for weights (~7.5 GiB) + activations
+    local_files_only: false
+    attn_implementation: "sdpa"
+
+  debug:
+    # Offline tiny synthetic Qwen2ForCausalLM for fast CPU unit/dry-run testing
+    model_id: "synthetic-tiny-qwen2"
+    synthetic: true
+    architecture: "qwen2"
+    vocab_size: 256
+    hidden_size: 64
+    intermediate_size: 128
+    num_hidden_layers: 2
+    num_attention_heads: 4
+    num_key_value_heads: 2
+    dtype: "float32"
+    max_seq_len: 512
+    prefill_chunk_size: 16
+    decode_step_tokens: 4
+    max_kv_cache_gb: 0.5
+
+# Inference backend settings
+engine:
+  backend: "pytorch"              # "pytorch" (primary) | "mock" (pipeline test) | "cuda" (optional M7)
+  device: "auto"                  # "auto" (cuda:0 if available else cpu), "cuda:0", or "cpu"
+  greedy: true                    # Deterministic argmax decoding for cross-policy parity
+  sync_after_step: true           # torch.cuda.synchronize() after every step for accurate timing
+  empty_cache_on_complete: false  # Avoid distorting step timing; set true only under extreme VRAM pressure
+
+# Request-level Scheduling Policies (user-space re-implementations)
 scheduler:
   policies:
     - "fifo"
     - "rr"
     - "cfs"
     - "eevdf"
+  prefill_chunk_size: 256         # Tokens processed per prefill step
   round_robin:
-    quantum_tokens: 16       # Number of tokens generated per scheduling quantum
+    quantum_tokens: 16            # Decode tokens per scheduling quantum
   cfs:
-    min_granularity_tokens: 4
-    latency_target_ms: 20.0
+    base_weight: 1024.0
+    min_granularity_tokens: 8     # Minimum decode tokens per scheduled turn
+    prefill_token_cost: 0.25      # Relative cost of 1 prefill token vs 1 decode token (amortized)
   eevdf:
-    default_slice_tokens: 16
+    base_weight: 1024.0
+    default_slice_tokens: 16      # Default virtual deadline slice q_i
+    min_granularity_tokens: 8
+    prefill_token_cost: 0.25
 
 # Workload Generator Parameters
 workload:
-  num_requests: 64
-  arrival_process: "poisson" # "poisson", "uniform", or "burst"
-  arrival_rate: 2.0          # Requests per second (lambda)
-  prompt_len_mean: 128
-  prompt_len_std: 32
-  gen_len_mean: 128
-  gen_len_std: 32
-  min_tokens: 16
-  max_tokens: 1024
+  profiles:
+    - "homogeneous"
+    - "mixed_short_long"
+    - "bursty"
+    - "weighted"
+  concurrency_levels:
+    - 4
+    - 8
+    - 16
+  num_requests: 32                # Requests per run (scaled cleanly per concurrency level)
+  prompt_bank_path: "workload/prompts.json"
+  homogeneous:
+    prompt_tokens_target: 256
+    max_new_tokens: 128
+    arrival_mode: "burst"         # All requests queued up to concurrency window
+  mixed_short_long:
+    short_fraction: 0.6
+    short_max_new_tokens: 32
+    long_max_new_tokens: 256
+    arrival_mode: "staggered"     # Deterministic seeded arrival spacing
+    arrival_rate_rps: 2.0
+  bursty:
+    burst_size: 8
+    inter_burst_s: 2.0
+    max_new_tokens_range: [48, 192]
+  weighted:
+    weights: [1.0, 2.0, 4.0]      # Request weights for CFS / EEVDF differentiation
+    slices: [8, 16, 32]           # EEVDF request slices (latency sensitivity)
+    max_new_tokens: 128
+    arrival_mode: "burst"
+
+# Calibration (PyTorch synthetic compute-bound & memory-bound workloads)
+calibration:
+  mode: "pytorch"                 # "pytorch" (primary) | "cuda" (optional stress_runner binary)
+  duration_s: 60.0
+  matmul_dim: 4096                # Square matrix dimension for compute-bound BF16 GEMM stress
+  memory_buffer_mb: 512           # Buffer size (MB) for memory-bound streaming copy/elementwise stress
 
 # NVML Telemetry & Thermal Control
 telemetry:
-  sampling_rate_hz: 10          # Sampling frequency (~10 Hz in background thread)
-  device_id: 0                  # GPU device index
-  cooldown_target_temp_c: 45.0  # Wait until GPU <= 45°C before running next benchmark
-  cooldown_timeout_s: 300       # Maximum wait time in seconds for cooldown
+  sampling_rate_hz: 10.0          # Background NVML polling rate (~10 Hz)
+  device_id: 0                    # GPU device index
+  cooldown_target_temp_c: 45.0    # Target starting temperature before each run
+  cooldown_stable_s: 5.0          # Seconds temperature must remain <= target
+  cooldown_timeout_s: 300.0       # Hard timeout for cooldown
   log_throttle_reasons: true
+  randomize_policy_order: true    # Seeded permutation per repetition to cancel thermal drift
 
 # Output Paths
 output:
   results_raw_dir: "results/raw"
   figures_dir: "results/figures"
-

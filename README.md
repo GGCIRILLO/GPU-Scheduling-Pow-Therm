@@ -1,114 +1,122 @@
 # GPU Scheduling: Power, Thermal, and Latency Analysis for LLM Inference
 
-A research framework and custom mini LLM inference engine in CUDA C++ designed to evaluate how CPU/request-level scheduling policies impact GPU power consumption, energy efficiency, operating temperature, thermal throttling, and serving latency.
+A research framework and custom step-level LLM inference engine built on PyTorch and Hugging Face Transformers (with an optional CUDA C++ backend extension) designed to evaluate how request-level OS scheduling policies impact GPU power consumption, energy efficiency, temperature trajectories, throttling, and serving latency.
+
+> **Courses:** Embedded Systems (ES — Prof. William Fornaciari), Advanced Operating Systems (AOS — Prof. Vittorio Zaccaria), GPU target machine access via Prof. Daniele Cattaneo  
+> **Student:** Luigi Cirillo
 
 ---
 
-## 📌 Project Overview
+## Project Overview
 
-In local Large Language Model (LLM) serving, inference requests cycle through two distinct computational phases:
-- **Prefill:** Compute-bound matrix multiplications processing prompt tokens.
-- **Decode:** Memory-bound matrix-vector operations and KV cache lookups generating output tokens one by one.
+Local LLM inference keeps a GPU busy for long periods while multiple requests compete for it. Although the GPU hardware warp/CTA scheduler cannot be replaced from user space, the order in which requests advance (which request executes the next prefill chunk or decode step) is controlled in user space.
 
-While total computational work is conserved across policies for a given workload, the interleaving of requests, switching granularity, and memory locality across KV caches can significantly alter GPU power profiles, thermal buildup, throttling frequency, and tail latency.
+Inference requests alternate between two distinct phases:
+- **Prefill:** Compute-bound matrix multiplications processing prompt tokens in configurable chunks.
+- **Decode:** Memory-bound matrix-vector operations and KV-cache attention generating output tokens step by step.
 
-This project investigates these effects under identical workloads, reproducible hardware configurations, and rigorous thermal baseline conditions.
+Even though total computational work is conserved across scheduling policies for a fixed seeded workload, changing how requests interleave alters active KV-cache residency, memory access locality, compute/memory phase transitions, power draw, thermal buildup, clock throttling, and tail latency.
 
-> **Context:** University project for **Embedded Systems** (GPU power & thermal management) in conjunction with **Advanced Operating Systems** (scheduling theory & implementation).
+### Research Questions
 
----
-
-## ⚖️ Scheduling Policies Under Study
-
-All scheduling policies are implemented in user space at the **request/step level** (deciding which request executes the next decode step of $N$ tokens or prefill chunk):
-
-1. **FIFO (First-In, First-Out):** Run-to-completion without preemption. Minimizes context switching at the cost of head-of-line blocking and high tail latency.
-2. **Round Robin (RR):** Preemptive time-slicing with a configurable quantum (in generated tokens). Interleaves requests fairly.
-3. **CFS-like (Completely Fair Scheduler):** Proportional-share scheduling based on weighted virtual runtime ($vruntime = runtime \times \frac{w_0}{w_i}$), always selecting the eligible request with the minimum $vruntime$.
-4. **EEVDF (Earliest Eligible Virtual Deadline First):** Advanced proportional-share scheduler tracking system virtual time, request lag, eligibility, and virtual deadlines ($deadline = vruntime + \frac{slice}{weight}$). Selects the eligible request with the earliest deadline.
-
-> [!NOTE]
-> These policies are implemented at the application/request level and do not modify the Linux kernel scheduler or GPU hardware warp/CTA scheduler.
+- **RQ1.** Do scheduling policies change total energy (J) and energy per token (J/token) for the same workload?
+- **RQ2.** Do they change the power profile (average, peak, variance) and the temperature trajectory?
+- **RQ3.** Do they change throttling behaviour (time under NVML throttle reasons, SM clock drops)?
+- **RQ4.** What is the trade-off with latency (TTFT, p50/p95/p99), throughput, and fairness?
 
 ---
 
-## 📂 Repository Layout
+## Target Hardware & Model Pair
+
+Final measurements target an **NVIDIA GeForce RTX 4070 (Desktop, 12 GB GDDR6X VRAM, Ada Lovelace `sm_89`, 504.2 GB/s bandwidth, 36 MB L2 cache, 200 W TDP)** accessed over SSH. All telemetry, power-limit, and CPU-governor probes auto-detect available privileges and degrade gracefully when unprivileged or on CPU-only machines.
+
+Two ungated decoder-only models in native **BF16** (plus an offline tiny synthetic `debug` profile for CPU CI tests) are configured in `config.yaml` and detailed in [docs/models.md](docs/models.md):
+
+| Profile | Hugging Face Model | Params | BF16 Weights | KV Cache / Token (BF16) | Est. VRAM @ 16 reqs × 1024 tok | Role |
+| :--- | :--- | :---: | :---: | :---: | :---: | :--- |
+| `baseline` | `Qwen/Qwen2.5-3B-Instruct` | 3.09B | ~5.75 GiB | 36 KiB (36L, 2 KV heads) | ~7.1 GiB (~59%) | Comfortable fit (~3B class) with strong concurrency headroom |
+| `stress` | `Qwen/Qwen3-4B-Instruct-2507` | 4.02B | ~7.49 GiB | 144 KiB (36L, 8 KV heads) | ~10.5–10.8 GiB (~88–90%) | Stresses 12 GB VRAM, 4× KV pressure, L2/GDDR6X bandwidth, and 200 W TDP |
+| `debug` | Synthetic tiny `Qwen2ForCausalLM` | <1M | <4 MiB | <1 KiB | <50 MiB | Fast offline CPU/CI validation without network downloads |
+
+---
+
+## Scheduling Policies Under Study
+
+All policies are **user-space, request-level re-implementations** deciding which request runs the next prefill chunk or $$N$$-token decode step (not Linux kernel schedulers and not GPU hardware schedulers):
+
+| Policy | Description | Key Parameters |
+| :--- | :--- | :--- |
+| **FIFO** | Run-to-completion without preemption; minimizes switching at the cost of head-of-line blocking | — |
+| **Round Robin (RR)** | Each request runs one prefill chunk or `quantum_tokens` decode tokens, then moves to the back of the queue | `quantum_tokens` |
+| **CFS-like** | Weighted virtual runtime ($$vruntime \mathrel{+}= \Delta S \cdot w_0 / w_i$$); picks the runnable request with minimum `vruntime` | `weights`, `min_granularity_tokens` |
+| **EEVDF** | System virtual time $$V$$, per-request lag, eligibility ($$\text{lag}_i \ge 0 \iff v_i \le V$$), virtual deadline $$d_i = v_i + q_i w_0 / w_i$$; picks eligible request with earliest deadline | `weights`, `default_slice_tokens` |
+
+See [docs/policies.md](docs/policies.md) for mathematical definitions and invariants.
+
+---
+
+## Repository Layout
 
 ```
 .
-├── engine/              # CUDA C++ inference engine
-│   ├── include/         # Engine headers (model architecture, KV cache, context)
-│   ├── src/             # Engine implementation
-│   └── kernels/         # Custom CUDA kernels (matmul, attention, activations)
-├── scheduler/           # Request scheduling policy interface & implementations
-│   ├── include/         # Policy interface (FIFO, RR, CFS, EEVDF)
-│   └── src/             # Scheduler implementations and priority queues
-├── telemetry/           # NVML telemetry sampler (power, energy, temp, clocks, throttling)
-├── workload/            # Request & workload generator (Poisson/burst arrival, prompt distributions)
-├── harness/             # Experiment runner (policy × workload × concurrency × repetitions)
-├── analysis/            # Post-processing scripts and visualization notebooks
-├── tests/               # Unit, numerical reference, and integration tests
-├── docs/                # Architectural design notes, specifications, and report drafts
-├── results/             # Experimental outputs
-│   ├── raw/             # Append-only raw telemetry CSVs and run metadata
-│   └── figures/         # Rendered plots, charts, and figures
-├── scripts/             # Utility scripts (environment check, cooldown, helpers)
-│   ├── check_env.sh     # System and toolchain validation script
-│   └── cooldown.sh      # GPU temperature cooldown monitor
-├── config.yaml          # Central experiment configuration
-├── CMakeLists.txt       # Root CMake build configuration
+├── engine/              # Inference engine (PyTorch primary + optional CUDA C++ extension)
+│   ├── backend.py       # Abstract InferenceBackend interface & StepResult
+│   ├── request.py       # InferenceRequest state machine & timing fields
+│   ├── kv_cache.py      # Per-request KV cache manager with byte accounting & VRAM budget
+│   ├── pytorch_backend.py # Custom step-level PyTorch/HF engine (bypasses model.generate())
+│   ├── mock_backend.py  # Fast deterministic mock backend for harness/pipeline tests
+│   ├── dispatcher.py    # Multi-request arrival & scheduling execution loop
+│   ├── include/         # Optional CUDA C++ backend headers (M7)
+│   ├── src/             # Optional CUDA C++ backend sources (M7)
+│   └── kernels/         # Optional CUDA stress & inference kernels (M7)
+├── scheduler/           # Request-level scheduling policies & decision logger
+│   ├── base.py          # SchedulingPolicy ABC, ScheduleDecision, factory
+│   ├── fifo.py          # Non-preemptive FIFO policy
+│   ├── round_robin.py   # Quantum-based Round Robin policy
+│   ├── cfs.py           # Weighted virtual-runtime CFS-like policy
+│   ├── eevdf.py         # Zero-lag EEVDF policy (virtual time, lag, eligibility, deadline)
+│   └── decision_log.py  # Append-only CSV decision logger
+├── telemetry/           # NVML sampler (10 Hz), trapezoid energy, throttle decoder, CPU RAPL
+├── workload/            # Versioned prompt bank and seeded deterministic workload generator
+├── harness/             # Experiment runner, cooldown control, metadata & append-only logging
+├── analysis/            # Raw data loader, metrics, paired statistics, and figure generation
+├── scripts/             # check_env.sh, calibrate.py (PyTorch + CUDA stress), cooldown.py/.sh
+├── tests/               # Unit, parity (vs model.generate()), interleaving, and pipeline tests
+├── docs/                # Architecture decisions, model VRAM budgets, policy spec, calibration
+├── results/
+│   ├── raw/             # Append-only telemetry, request, decision CSVs & run manifests
+│   └── figures/         # Generated plots
+├── config.yaml          # Central experiment, model, scheduler, and telemetry configuration
+├── CMakeLists.txt       # Optional CUDA C++ build configuration
 ├── requirements.txt     # Python dependencies
-├── AGENTS.md            # Guidelines, constraints, and rules for coding agents
-└── README.md            # Project documentation
+├── AGENTS.md            # Guidelines and rules for coding agents
+└── todo.md              # Living milestone and task tracker
 ```
 
 ---
 
-## 🔬 Experimental Methodology & Metrics
+## Experimental Methodology & Metrics
 
-To ensure scientific validity and reproducibility, every benchmark adheres to a strict protocol:
-
-- **Thermal Cooldown:** Before each run, [`scripts/cooldown.sh`](file:///Users/luigicirillo/Desktop/Uni/GPU Scheduling Pow-Therm/scripts/cooldown.sh) monitors the GPU until its temperature drops below the configured baseline ($45^\circ\text{C}$).
-- **Identical Workloads:** Workloads are deterministically generated from fixed random seeds across all scheduling policies.
-- **Statistical Significance:** At least 5 repetitions per configuration; results report mean, standard deviation, and confidence intervals.
-- **High-Frequency Telemetry:** Sampled at $\sim 10\text{ Hz}$ in a dedicated background thread via NVML with monotonic timestamps.
-- **Append-Only Logs:** Raw results in `results/raw/` are immutable and paired with complete run metadata (git commit, config hash, device info, starting temperature).
-
-### Evaluated Metrics
+- **Thermal Cooldown:** Before each run, `scripts/cooldown.py` waits until GPU temperature stays at or below the target baseline (45 °C) for a stability window.
+- **Identical Seeded Workloads:** Every policy executes the exact same prompt set, lengths, arrival times, and greedy decoding (`do_sample=False`), validated against `model.generate()`.
+- **Repetitions & Order Randomization:** At least 5 repetitions per configuration with seeded per-repetition policy order randomization to cancel ambient thermal drift.
+- **High-Frequency Telemetry:** Dedicated background thread polling NVML at ~10 Hz with monotonic timestamps, cross-checking trapezoidal power integration against the NVML cumulative energy counter when available.
+- **Environment Labelling:** Every output CSV and manifest records `env: final|cloud|local`, git commit, config SHA-256 hash, hostname, GPU name, and starting temperature. Final reported numbers come exclusively from the target RTX 4070 machine.
+- **Append-Only Logs:** Files in `results/raw/` are immutable and never overwritten.
 
 | Category | Metrics |
 | :--- | :--- |
-| **Energy & Power** | Total Energy ($J$, trapezoidal integration & hardware counter), Energy per Token ($J/\text{token}$), Average Power ($W$), Peak Power ($W$) |
-| **Thermals** | Peak Temperature ($^\circ\text{C}$), Final Temperature ($^\circ\text{C}$), Duration in Thermal/Power/Frequency Throttling ($s$) |
-| **Performance** | Makespan ($s$), Throughput ($\text{tokens}/s$), Time to First Token (TTFT) |
-| **Latency & SLA** | Request Latency ($p50, p95, p99$), Normalized Turnaround Time |
+| **Energy & Power** | Total Energy (J, trapezoid & NVML counter), Energy/Token (J/tok), Mean/Peak/Variance Power (W) |
+| **Thermals** | Start/Peak/Final Temperature (°C), Time & Fraction under NVML Throttle Reasons (s, %), SM Clock behaviour (MHz) |
+| **Performance** | Makespan (s), System Throughput (gen tok/s, total tok/s) |
+| **Latency** | TTFT (mean, p50, p95, p99), Request Completion Latency (p50, p95, p99), TPOT, Normalized Turnaround |
 | **Fairness** | Jain's Fairness Index across requests |
 
 ---
 
-## 🚀 Getting Started
+## Getting Started
 
-### Prerequisites
-
-- **OS:** Linux (NVIDIA driver installed)
-- **GPU:** NVIDIA GPU with NVML support (architecture configurable via CMake)
-- **Compilers & Build Tools:**
-  - `nvcc` (CUDA Toolkit $\ge 12.0$)
-  - `g++` or `clang++` with C++17 support
-  - `cmake` ($\ge 3.20$)
-- **Python:** Python 3.10+ (tested on Python 3.12)
-
-### 1. Environment Verification
-
-Run the environment checker to verify installed drivers, compilers, and dependencies:
-
-```bash
-./scripts/check_env.sh
-```
-
-### 2. Python Environment Setup
-
-Create and activate a virtual environment, then install required packages:
+### 1. Environment Setup
 
 ```bash
 python3 -m venv .venv
@@ -116,44 +124,74 @@ source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-### 3. Building the C++/CUDA Engine
+Verify hardware, PyTorch CUDA/BF16 support, NVML capabilities, and generate `docs/env_<hostname>.md`:
 
 ```bash
-mkdir -p build && cd build
-cmake -DCMAKE_CUDA_ARCHITECTURES="native" ..
-cmake --build . -j$(nproc)
+./scripts/check_env.sh
 ```
 
-*(Note: Target architectures can be explicitly set, e.g., `-DCMAKE_CUDA_ARCHITECTURES="80;86;89"`).*
-
-### 4. Running a Pre-Experiment Cooldown
-
-Ensure the GPU is at or below the idle baseline temperature:
+### 2. Run Calibration (PyTorch Compute vs. Memory Stress)
 
 ```bash
-./scripts/cooldown.sh 45 0
+python scripts/calibrate.py --mode pytorch --duration-s 60 --env final
+```
+
+*(Pass `--mode cuda --binary build/stress_runner` if using the optional compiled CUDA stress kernels.)*
+
+### 3. Run Unit & Parity Tests (CPU-safe)
+
+```bash
+python -m pytest -q
+```
+
+### 4. Run Experiments
+
+Quick dry-run on CPU with the offline tiny synthetic model:
+
+```bash
+python -m harness.run --model debug --workloads mixed_short_long --concurrency 4 --repetitions 2 --output-dir /tmp/dry_run --env local
+```
+
+Full benchmark on the RTX 4070 (baseline or stress model):
+
+```bash
+python -m harness.run --model baseline --env final
+python -m harness.run --model stress --env final
+```
+
+### 5. Analyze Results & Generate Plots
+
+```bash
+python -m analysis.run --raw-dir results/raw --figures-dir results/figures
+```
+
+### 6. Optional CUDA C++ Extension Build (M7)
+
+```bash
+cmake -S . -B build -DCMAKE_CUDA_ARCHITECTURES="89"
+cmake --build build -j"$(nproc)"
 ```
 
 ---
 
-## 🗺️ Roadmap & Milestones
+## Roadmap & Milestones
 
-- [x] **M0: Project Structure & Environment** (Directory layout, config, verification scripts, CMake skeleton)
-- [x] **M1: Telemetry & Calibration** (NVML background sampler `telemetry/logger.py`, energy integration `telemetry/energy.py`, throttle decoder `telemetry/throttle.py`, optional CPU telemetry `telemetry/cpu_telemetry.py`, stress kernels `engine/kernels/stress_*.cu`, calibration script `scripts/calibrate.py`, Python cooldown `scripts/cooldown.py`; real GPU calibration run deferred until professor's machine is available)
-- [ ] **M2: Base Inference Engine** (Custom CUDA kernels for FP32 matmul, attention, KV cache, numerical validation against PyTorch)
-- [ ] **M3: Multi-Request Step Execution** (Interleaved prefill/decode stepping, request state tracking)
-- [ ] **M4: Scheduling Policies** (Pluggable interface with FIFO, Round Robin, CFS, and EEVDF implementations)
-- [ ] **M5: Workload Generator & Experiment Harness** (Reproducible synthetic arrival traces, benchmark matrix execution)
-- [ ] **M6: Analysis & Visualization** (Metric aggregation, power/thermal time-series plots, statistical testing)
-- [ ] **M7: Optimizations & Extensions (Optional)** (Tiled matmul, stream priorities, fused attention, adaptive thermal controls)
-- [ ] **M8: Final Report & Presentation**
+- [x] **M0: Project Structure & Environment** (Directory layout, config, metadata helper, `check_env.sh` with NVML/privilege auto-detection)
+- [~] **M1: Telemetry & Calibration** (NVML 10 Hz logger, energy integrator, throttle decoder, optional CPU RAPL/hwmon telemetry, cooldown monitor, PyTorch + CUDA calibration script; final RTX 4070 calibration run pending SSH execution)
+- [ ] **M2: PyTorch Step-Level Inference Engine** (`InferenceBackend` ABC, `PyTorchStepBackend` with chunked prefill & step decode bypassing `model.generate()`, parity validated against `model.generate()`)
+- [ ] **M3: Multi-Request Step Execution** (`InferenceRequest`, `KVCacheManager` with byte accounting & VRAM budget, `Dispatcher` loop, multi-request interleaving invariance test)
+- [ ] **M4: Request-Level Scheduling Policies** (FIFO, Round Robin, CFS-like, EEVDF with zero-lag virtual time, CSV decision logger, unit tests, `docs/policies.md`)
+- [ ] **M5: Workload Generator & Experiment Harness** (Fixed prompt bank, seeded profiles, append-only runner with cooldown & randomized policy order; final RTX 4070 sweeps pending SSH execution)
+- [ ] **M6: Analysis & Visualization Pipeline** (Data loader, all RQ1–RQ4 metrics, 95% CIs & paired tests vs. FIFO, publication plots)
+- [ ] **M7: Optional Extension — Custom CUDA C++ Backend** (RMSNorm, matvec, KV-cache attention behind `InferenceBackend`, validated against PyTorch backend)
+- [ ] **M8: Final RTX 4070 Runs, Report & Presentation**
 
 ---
 
-## 📋 Agent & Coding Guidelines
+## Agent & Coding Guidelines
 
-Contributors and AI coding agents must consult [AGENTS.md](file:///Users/luigicirillo/Desktop/Uni/GPU Scheduling Pow-Therm/AGENTS.md) before modifying kernels or experiment pipelines. Key rules:
-- Kernels must include numerical validation tests against PyTorch/NumPy.
-- Never hardcode GPU architectures, memory limits, or device indices.
+Consult [AGENTS.md](AGENTS.md) before modifying the engine, schedulers, or experiment harness. Key rules:
+- Keep all inference backends behind `engine/backend.py::InferenceBackend`.
+- Validate every backend change against `model.generate()` and multi-request interleaving invariance.
+- Never hardcode GPU architectures, memory limits, device indices, or absolute local paths.
 - Never edit or delete files in `results/raw/`.
-- Maintain clean error checking on all CUDA runtime API calls.

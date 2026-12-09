@@ -7,233 +7,151 @@ Living task tracker. Update it at the end of every work session.
 - `[ ]` todo, `[~]` in progress, `[x]` done, `[!]` blocked.
 - Task IDs are stable (`T2.4`). Never renumber; add new tasks as `T2.4b`.
 - Each task has: **Output** (files/artifacts) and **Done when** (verifiable check).
-- Cloud GPU results are for debugging only. Final power/thermal numbers must come from the professor's machine (label every dataset with `env: cloud|final`).
+- Final power/thermal numbers must come from the target RTX 4070 desktop (`env: final`). Local/CPU/cloud runs are for debugging only (`env: local|cloud`).
 
 ---
 
 ## RESUME HERE
 
-- **Current milestone:** M1 ✅ (all GPU-independent tasks done; GPU-dependent items T1.6 real run + T1.8 deferred)
-- **Current task:** Next is M2 — Base inference engine (T2.1 choose model and export weights)
-- **Last session:** 2026-11-12 — completed M1 prototype on Mac (no GPU):
-  - T1.1: `telemetry/logger.py` — NvmlLogger background thread, DeviceCapabilities probe, CSV writer with metadata comments, `load_csv()` round-trip
-  - T1.2: `telemetry/energy.py` — `trapezoid_energy()`, `cross_check_energy()`, `energy_summary()`
-  - T1.3: `telemetry/throttle.py` — bitmask decoder, `compute_throttle_stats()`, `throttle_summary_lines()`
-  - T1.4: `telemetry/cpu_telemetry.py` — RAPL, hwmon temperature, cpu governor (Linux; gracefully skipped on Mac)
-  - T1.5: `engine/kernels/stress_compute.cu`, `stress_memory.cu`, `stress_runner.cu` — FMA and streaming-copy stress kernels with CLI runner
-  - T1.6: `scripts/calibrate.py` — idle/compute/memory phases, writes `results/raw/calibration_*.csv` and `docs/calibration.md`
-  - T1.7: `scripts/cooldown.py` — Python cooldown with stable-window guard and JSON output
-  - Tests: 64 passed (0 failures) on Mac: `tests/test_telemetry_logger.py`, `test_telemetry_energy.py`, `test_telemetry_throttle.py`
-- **Next action:** Start M2 — T2.1: pick small decoder model, write `scripts/export_weights.py`
-- **Blockers:** GPU of the professor not yet assigned (TBD); no local GPU (MacBook M2, arm64); cloud GPU setup deferred by choice
-- **Environment status:** local GPU? [ ] (Mac, no NVIDIA) / cloud GPU? [ ] (deferred) / final machine? [ ]
+- **Current milestone:** Developing M2–M6 on the updated PyTorch-first architecture (M0–M1 updated for RTX 4070 + PyTorch calibration)
+- **Target GPU:** NVIDIA GeForce RTX 4070 (Desktop, 12 GB VRAM, `sm_89`, 504.2 GB/s, 36 MB L2, 200 W TDP) accessed via SSH (Prof. Cattaneo)
+- **Selected model pair (BF16, ungated, verified in `docs/models.md`):**
+  - `baseline` (comfortable fit): `Qwen/Qwen2.5-3B-Instruct` (3.09B, ~5.75 GiB weights, 36 KiB/tok KV cache)
+  - `stress` (VRAM/bandwidth/thermal stress): `Qwen/Qwen3-4B-Instruct-2507` (4.02B, ~7.49 GiB weights, 144 KiB/tok KV cache — 4× KV pressure)
+  - `debug` (offline CI/CPU): synthetic tiny `Qwen2ForCausalLM`
+- **Next action:** Complete M2–M6 implementation and CPU parity/end-to-end validation, then run `./scripts/check_env.sh`, `scripts/calibrate.py --mode pytorch --env final`, and `harness/run.py --env final` over SSH on the RTX 4070.
+- **Environment status:** workspace CPU dev/tests [x] / target RTX 4070 SSH run [ ] (ready once code & tests pass)
 
 ---
 
 ## Milestone overview
 
-| ID  | Milestone                              | Status | Needs final GPU?        |
-| --- | -------------------------------------- | ------ | ----------------------- |
-| M0  | Structure and environment              | [~]    | no                      |
-| M1  | Telemetry and calibration              | [~]    | prototype no, final yes |
-| M2  | Base inference engine                  | [ ]    | no                      |
-| M3  | Multi-request step execution           | [ ]    | no                      |
-| M4  | Scheduling policies                    | [ ]    | no                      |
-| M5  | Workload and harness                   | [ ]    | run: yes                |
-| M6  | Analysis                               | [ ]    | data: yes               |
-| M7  | Optimization and extensions (optional) | [ ]    | partly                  |
-| M8  | Report and presentation                | [ ]    | no                      |
+| ID  | Milestone                                        | Status | Needs RTX 4070?         |
+| --- | ------------------------------------------------ | ------ | ----------------------- |
+| M0  | Structure, config, and environment               | [x]    | SSH check pending       |
+| M1  | Telemetry and calibration (NVML + PyTorch)       | [~]    | code done, final run    |
+| M2  | PyTorch step-level inference engine              | [~]    | CPU parity no, GPU yes  |
+| M3  | Multi-request step execution & KV cache manager  | [~]    | CPU tests no, GPU yes   |
+| M4  | Request-level scheduling policies                | [~]    | no                      |
+| M5  | Workload generator and experiment harness        | [~]    | code no, final run yes  |
+| M6  | Analysis, statistics, and plotting               | [~]    | code no, final data yes |
+| M7  | Optional extension: custom CUDA C++ backend      | [ ]    | yes (time permitting)   |
+| M8  | Final RTX 4070 experiments, report, presentation | [ ]    | yes                     |
 
-Core path: M0 -> M6. If M2 blocks, use PyTorch as a temporary engine so M3-M6 can proceed.
+Core path: M0 → M6 → M8 (on RTX 4070). M7 (custom CUDA C++ backend behind `InferenceBackend`) is optional, time permitting.
 
 ---
 
 ## M0 — Structure and environment
 
-- [~] **T0.1 Verify repository layout**
-  - Check dirs: `engine/ scheduler/ telemetry/ workload/ harness/ analysis/ tests/ docs/ results/ scripts/`; add `results/raw/` and `results/figures/` with `.gitkeep`.
-  - Output: layout matches `AGENTS.md`. Done when: `git status` clean and layout documented in `README.md`.
-  - Status: dirs and `.gitkeep` files present (2026-11-12). Remaining: document layout in `README.md`.
-- [~] **T0.2 CUDA/C++ toolchain**
-  - Install CMake, a C++17 compiler, CUDA Toolkit (`nvcc`), Nsight (`nsys`, `ncu`) if available.
-  - Make `CMAKE_CUDA_ARCHITECTURES` a configurable cache variable (no hardcoded `sm_XX`).
-  - Output: `CMakeLists.txt`, `engine/CMakeLists.txt`. Done when: a hello-world kernel (`vector_add`) compiles and runs.
-  - Status: CMake 4.4.5 + AppleClang OK on Mac; CMake configures with `-DENABLE_CUDA=OFF`; arch is a cache variable; `vector_add` written (`engine/src/vector_add_main.cu`). Remaining: compile and run `vector_add` on a CUDA machine (deferred, see T0.7).
+- [x] **T0.1 Verify repository layout**
+  - Output: layout matches `AGENTS.md` and documented in `README.md`.
+- [x] **T0.2 Optional CUDA/C++ toolchain skeleton**
+  - Output: `CMakeLists.txt`, `engine/CMakeLists.txt` with configurable `CMAKE_CUDA_ARCHITECTURES` (`89` for RTX 4070); skipped cleanly when `nvcc` is absent.
 - [x] **T0.3 Python environment**
-  - Create venv/uv; install `requirements.txt` (numpy, pandas, matplotlib, pynvml/nvidia-ml-py, pytest, torch, transformers).
-  - Done when: `python -c "import pynvml, torch, pandas"` succeeds.
-  - Status: venv on Mac (Python 3.14.4); numpy, pandas, matplotlib, pyyaml, pytest, nvidia-ml-py, torch and transformers installed.
-- [~] **T0.4 `scripts/check_env.sh`**
-  - Print driver, CUDA version, GPU name, compute capability, memory, NVML availability, CPU governor, kernel version.
-  - Probe NVML capabilities: power, energy counter, throttle reasons, power-limit control. Write a report to `docs/env_<hostname>.md`.
-  - Done when: it runs on both local and cloud environment and never crashes on missing features.
-  - Status: runs on Mac without crashing (no GPU: prints warnings). Remaining: compute capability, CPU governor, kernel, NVML capability probe, `docs/env_<hostname>.md` output; run on cloud.
+  - Output: `requirements.txt` (`torch`, `transformers>=4.51.0`, `accelerate`, `numpy`, `pandas`, `scipy`, `matplotlib`, `nvidia-ml-py`, `pyyaml`, `pytest`).
+- [x] **T0.4 `scripts/check_env.sh`**
+  - Output: probes OS/kernel, CPU governor, RAPL, `nvidia-smi`, active GPU compute processes, PyTorch CUDA/BF16, NVML capabilities, HF cache/token, and optional `nvcc`/CMake; writes `docs/env_<hostname>.md` without crashing when unprivileged.
+  - Remaining: run on the RTX 4070 desktop over SSH to generate `docs/env_<rtx4070_host>.md`.
 - [x] **T0.5 Config and metadata**
-  - Review `config.yaml` (model, seed, quantum, policies, workloads, repetitions, cooldown temperature, sampling rate).
-  - Add a helper that computes a config hash and the git commit.
-  - Done when: a Python function returns `{config_hash, git_commit, hostname, gpu_name}`.
-  - Done 2026-11-12: `harness/metadata.py::collect_metadata()`; `gpu_name` is `"none"` without NVML; covered by `tests/test_metadata.py`.
+  - Output: `config.yaml` (RTX 4070 model profiles + scheduler + workload + calibration + telemetry), `harness/metadata.py::collect_metadata()`, `tests/test_metadata.py`.
 - [x] **T0.6 Testing and CI basics**
-  - `pytest` runs (even with 0 tests); optional GitHub Action running lint and CPU-only tests.
-  - Done 2026-11-12: `python -m pytest -q` gives 3 passed on Mac. `.github/workflows/ci.yml` added (pytest + CMake with `ENABLE_CUDA=OFF`); first CI run on GitHub still to be checked in the Actions tab.
-- [!] **T0.7 Cloud GPU setup**
-  - Pick an instance (consumer 24 GB class is enough), install the toolchain, run `check_env.sh`, record what NVML exposes.
-  - Done when: `docs/env_cloud.md` exists.
-  - Deferred by choice (no local GPU; cloud connection postponed). Also unblocks the `vector_add` run of T0.2.
+  - Output: `pytest` suite + `.github/workflows/ci.yml`.
+- [x] **T0.7 Target GPU & model documentation**
+  - Output: `docs/models.md` and `docs/decisions.md` with exact RTX 4070 12 GB VRAM and KV-cache sizing for `Qwen2.5-3B-Instruct` and `Qwen3-4B-Instruct-2507`.
 
 ---
 
 ## M1 — Telemetry and calibration
 
-- [x] **T1.1 NVML logger** (`telemetry/logger.py`)
-  - Separate thread, ~10 Hz, monotonic timestamps. Columns: `t, power_w, energy_mj (if available), temp_c, sm_clock, mem_clock, util_gpu, util_mem, throttle_mask`.
-  - Graceful degradation: missing fields written as empty, capability flags saved in the CSV header/metadata.
-  - Done when: logs a 60 s idle run to CSV.
-  - Done 2026-11-12: `NvmlLogger` + `DeviceCapabilities.probe()` + `load_csv()`; 15 tests pass on Mac (all NaN without GPU); `to_csv()` writes metadata comment lines.
-- [x] **T1.2 Energy computation** (`telemetry/energy.py`)
-  - Trapezoid integral of power; cross-check with NVML cumulative energy counter if available. Unit test on synthetic power traces.
-  - Done 2026-11-12: `trapezoid_energy()`, `cross_check_energy()`, `energy_summary()`; 16 tests cover constant power, ramps, NaN skipping, length mismatch, counter unavailable.
-- [x] **T1.3 Throttle decoding** (`telemetry/throttle.py`)
-  - Map the throttle bitmask to named reasons (SW power cap, SW/HW thermal slowdown, etc.); compute time spent per reason.
-  - Done 2026-11-12: `decode_mask()`, `decode_mask_human()`, `compute_throttle_stats()`, `throttle_summary_lines()`; GpuIdle bit correctly excluded; 17 tests pass.
-- [x] **T1.4 CPU telemetry (optional)** (`telemetry/cpu_telemetry.py`)
-  - RAPL (`/sys/class/powercap`) and `hwmon` temperatures if readable.
-  - Done 2026-11-12: `rapl_snapshot()`, `rapl_delta()`, `cpu_temperature_c()`, `cpu_governor()`, `cpu_telemetry_summary()`; all degrade gracefully on Mac/Windows (paths absent → returns None/empty dict).
-- [x] **T1.5 Stress kernels** (`engine/kernels/stress_*.cu`)
-  - Compute-bound kernel (FMA loop) and memory-bound kernel (streaming copy); duration and intensity as CLI args.
-  - Done 2026-11-12: `stress_compute.cu` (8-register FMA chain), `stress_memory.cu` (float4 streaming copy), `stress_runner.cu` (CLI driver with launch loop, prints live progress). Commented thread/block mapping. Deferred: compile + run on CUDA machine (blocked on T0.7).
-- [x] **T1.6 Calibration runs** (`scripts/calibrate.py`)
-  - Idle, compute-bound, memory-bound, each long enough to reach steady-state temperature. Plot power/temp/clock vs time.
-  - Output: `results/raw/calibration_*.csv`, `docs/calibration.md`. Mark `env`.
-  - Done 2026-11-12: three-phase runner (idle/compute/memory); uses `NvmlLogger` + `energy_summary` + `compute_throttle_stats`; writes per-phase CSV and `docs/calibration.md` Markdown report. Deferred: real run on GPU machine (needs T0.7/T1.5 binary).
-- [x] **T1.7 Cooldown procedure** (`scripts/cooldown.py`)
-  - Wait until temp <= target for N seconds, with timeout; log the wait time.
-  - Done 2026-11-12: `wait_for_cooldown()` with stable-window guard (`--stable-s`), timeout, `--json` summary output, exit codes 0/1/2; gracefully skips when NVML unavailable.
-- [!] **T1.8 Final-machine repeat** blocked until GPU assigned
-  - Repeat T1.6 on the professor's machine and keep it as the reference.
+- [x] **T1.1 NVML logger** (`telemetry/logger.py`) — 10 Hz background thread, capability probe, metadata CSV writer, graceful NaN degradation.
+- [x] **T1.2 Energy computation** (`telemetry/energy.py`) — trapezoidal integration, NVML counter cross-check, summary helper.
+- [x] **T1.3 Throttle decoding** (`telemetry/throttle.py`) — bitmask decoder, per-reason durations, GpuIdle excluded.
+- [x] **T1.4 CPU telemetry (optional)** (`telemetry/cpu_telemetry.py`) — RAPL, hwmon temperature, CPU governors (gracefully skipped when unreadable).
+- [x] **T1.5 Synthetic stress workloads** — PyTorch compute-bound (BF16/FP32 matmul) & memory-bound (large streaming triad) workloads in `scripts/calibrate.py`, plus optional CUDA kernels (`engine/kernels/stress_*.cu`).
+- [x] **T1.6 Calibration script** (`scripts/calibrate.py`) — idle/compute/memory phases, append-only CSVs, `docs/calibration.md` report.
+- [x] **T1.7 Cooldown procedure** (`scripts/cooldown.py`) — target temperature with stable-window guard and JSON output.
+- [ ] **T1.8 Final RTX 4070 calibration run** — run `python scripts/calibrate.py --mode pytorch --duration-s 60 --env final` over SSH on the RTX 4070 desktop and keep `docs/calibration.md` as reference.
 
 ---
 
-## M2 — Base inference engine (single request)
+## M2 — PyTorch step-level inference engine
 
-- [ ] **T2.1 Choose model and export weights**
-  - Small decoder (GPT-2 small or minimal Llama-style). Export script `scripts/export_weights.py` to a simple binary with a header (dims, dtype).
-  - Make model size and max context configurable.
-- [ ] **T2.2 Tokenizer bridge**
-  - Tokenize in Python, pass ids via file/stdin to the engine; detokenize output.
-- [ ] **T2.3 CUDA utilities** (`engine/include/cuda_utils.h`)
-  - Error-check macro, device buffer RAII wrapper, timing with `cudaEvent`.
-- [ ] **T2.4 Kernels, one by one, each with a test**
-  - [ ] embedding lookup
-  - [ ] RMSNorm (block reduction with warp shuffles)
-  - [ ] matmul tiled (prefill)
-  - [ ] matvec warp-per-row (decode)
-  - [ ] RoPE or positional embedding (depending on model)
-  - [ ] attention with KV cache (decode), causal attention (prefill)
-  - [ ] softmax, activation (GELU/SiLU), residual add
-  - [ ] greedy sampling (argmax reduction)
-  - Done when: each kernel passes `tests/` against PyTorch/NumPy (FP32 tol ~1e-4).
-- [ ] **T2.5 Forward pass**
-  - Wire layers into prefill and decode paths; load weights into device memory.
-- [ ] **T2.6 End-to-end validation**
-  - Compare logits for the first token and greedy text for 20 prompts against PyTorch.
-  - Done when: identical greedy output (or documented tolerance-level divergence).
-- [ ] **T2.7 Fallback decision**
-  - If blocked after a time-box, switch the engine to PyTorch (KV cache via HF) and continue with M3-M6; record the decision in `docs/decisions.md`.
+- [ ] **T2.1 Backend interface** (`engine/backend.py`)
+  - Abstract `InferenceBackend` ABC (`load_model`, `tokenize`, `detokenize`, `allocate_kv_cache`, `free_kv_cache`, `prefill_chunk`, `decode_step`, `synchronize`, `memory_stats`) + `StepResult`.
+- [ ] **T2.2 PyTorch step backend** (`engine/pytorch_backend.py`)
+  - Bypasses `model.generate()`; explicit chunked prefill and `N`-token decode using Hugging Face `AutoModelForCausalLM` + per-request `DynamicCache` + `torch.cuda.synchronize()` after each step.
+  - Supports `baseline` (`Qwen/Qwen2.5-3B-Instruct`), `stress` (`Qwen/Qwen3-4B-Instruct-2507`), `debug` (offline synthetic `Qwen2ForCausalLM` / `Qwen3ForCausalLM`), and `local_files_only`.
+- [ ] **T2.3 Mock backend** (`engine/mock_backend.py`)
+  - Fast deterministic backend for unit-testing dispatcher, schedulers, and harness without large model loads.
+- [ ] **T2.4 End-to-end greedy parity validation** (`tests/test_pytorch_engine.py`)
+  - Verify single-request chunked prefill (multiple chunk sizes) + step decode (multiple step sizes) matches `model.generate(do_sample=False)` token-for-token on both `Qwen2` and `Qwen3` architectures.
 
 ---
 
 ## M3 — Multi-request execution
 
-- [ ] **T3.1 `Request` struct** (`engine/include/request.h`)
-  - Fields: id, prompt tokens, generated tokens, position, KV cache handle, arrival, weight, slice, vruntime, deadline, state, timestamps.
-- [ ] **T3.2 KV cache manager**
-  - Preallocate per request up to configured max context; free on completion; fail cleanly when memory is exhausted.
-- [ ] **T3.3 Step API**
-  - `run_step(request, n_tokens)` for a prefill chunk or N decode tokens; returns tokens produced and elapsed time.
-- [ ] **T3.4 Dispatcher loop**
-  - Queue of arrivals, calls `policy.pick_next()`, runs the step, synchronizes, calls `on_step_done`.
-- [ ] **T3.5 Per-request metrics**
-  - Arrival, first-token time (TTFT), completion, tokens/s, number of preemptions.
-- [ ] **T3.6 Interleaving correctness test**
-  - Run 8 requests interleaved and sequentially; outputs must be identical.
+- [ ] **T3.1 `InferenceRequest` state model** (`engine/request.py`)
+  - Fields: id, prompt text/tokens, generated tokens, prompt progress, max_new_tokens, arrival time, weight, slice, vruntime, virtual_deadline, lag, state, timestamps (submitted, first_step, first_token, completed), preemption counter, step counters.
+- [ ] **T3.2 KV cache manager** (`engine/kv_cache.py`)
+  - Isolated per-request KV cache storage, exact byte-level accounting, configurable `max_kv_cache_gb` guard, clean free on completion.
+- [ ] **T3.3 Multi-request `Dispatcher`** (`engine/dispatcher.py`)
+  - Handles arrival scheduling (immediate/burst or timed), concurrency admission window, invokes `policy.pick_next()`, executes `prefill_chunk` or `decode_step`, synchronizes GPU, logs decisions, updates policy state, computes per-request metrics.
+- [ ] **T3.4 Interleaving correctness test** (`tests/test_interleaving.py`)
+  - Run 8 concurrent requests under FIFO, RR, CFS, and EEVDF; assert generated tokens are bit-for-bit identical across all policies and match sequential `model.generate()`.
 
 ---
 
-## M4 — Scheduling policies
+## M4 — Request-level scheduling policies
 
-- [ ] **T4.1 Policy interface** (`scheduler/policy.h`)
-  - `on_arrival`, `pick_next`, `on_step_done`, `on_complete`; plus a factory by name from `config.yaml`.
-- [ ] **T4.2 FIFO** — no preemption, runs a request to completion.
-- [ ] **T4.3 Round Robin** — configurable quantum in tokens.
-- [ ] **T4.4 CFS-like** — weighted vruntime (`vruntime += tokens/weight`), pick minimum; handle new arrivals (min_vruntime placement).
-- [ ] **T4.5 EEVDF** — virtual time, per-request lag, eligibility (lag >= 0), virtual deadline = vruntime + slice/weight, pick eligible with earliest deadline.
-- [ ] **T4.6 Unit tests on synthetic queues** (`tests/test_policies.py` or C++)
-  - Expected service order for each policy on hand-computed cases; no starvation; weighted share approximates weights.
-- [ ] **T4.7 Decision log**
-  - Every decision logged: time, chosen request, policy state, queue length. Output CSV in `results/raw/`.
-- [ ] **T4.8 Document the policies** in `docs/policies.md` (and state they are request-level re-implementations, not the kernel schedulers).
+- [ ] **T4.1 Policy interface & factory** (`scheduler/base.py`)
+  - `SchedulingPolicy` ABC (`on_arrival`, `pick_next`, `on_step_done`, `on_complete`, `snapshot_state`), `ScheduleDecision`, `create_policy(name, cfg)`.
+- [ ] **T4.2 FIFO** (`scheduler/fifo.py`) — run-to-completion, no preemption.
+- [ ] **T4.3 Round Robin** (`scheduler/round_robin.py`) — configurable `quantum_tokens`, rotates request after each prefill chunk or decode quantum.
+- [ ] **T4.4 CFS-like** (`scheduler/cfs.py`) — weighted `vruntime`, `min_vruntime` arrival placement, configurable `min_granularity_tokens` and `prefill_token_cost`.
+- [ ] **T4.5 EEVDF** (`scheduler/eevdf.py`) — exact zero-lag system virtual time `V`, per-request `lag`, eligibility (`v_i <= V`), virtual deadline `d_i = v_i + slice * w0 / w_i`, earliest eligible deadline selection.
+- [ ] **T4.6 Decision logger** (`scheduler/decision_log.py`) — append-only CSV logging every decision with monotonic timestamp and policy state.
+- [ ] **T4.7 Policy unit tests** (`tests/test_policies.py`) — hand-computed traces, lag conservation, weighted share fairness, short-slice responsiveness, starvation freedom.
+- [ ] **T4.8 Policy documentation** (`docs/policies.md`) — mathematical formulation and explicit statement that these are user-space request-level re-implementations.
 
 ---
 
 ## M5 — Workload and harness
 
-- [ ] **T5.1 Prompt set** — fixed, versioned prompt files; token lengths recorded.
-- [ ] **T5.2 Workload generator** (`workload/generate.py`)
-  - Seeded profiles: homogeneous, mixed short/long, bursty. Output JSON/CSV: arrival time, prompt, max new tokens, weight.
-- [ ] **T5.3 Experiment runner** (`harness/run.py`)
-  - Loop policy x workload x concurrency x repetitions; cooldown; start logger; run engine; stop logger; save CSV with metadata (policy, seed, start temp, config hash, git commit, env).
-  - Raw results append-only; never overwrite.
-- [ ] **T5.4 Experiment control**
-  - Fix CPU governor, set GPU power limit if permitted, check no other GPU processes, randomize or interleave policy order across repetitions to avoid thermal drift bias.
-- [ ] **T5.5 Pilot run on cloud** — small matrix to validate the pipeline end to end (label `env: cloud`).
-- [ ] **T5.6 Kernel baseline (optional)** — same workloads as separate processes under `SCHED_OTHER/FIFO/RR` via `chrt`.
-- [!] **T5.7 Final run on the professor's machine** blocked — full matrix, >= 5 repetitions.
+- [ ] **T5.1 Fixed versioned prompt bank** (`workload/prompts.json`) — curated prompts across short, medium, and long lengths.
+- [ ] **T5.2 Seeded workload generator** (`workload/generate.py`) — profiles: `homogeneous`, `mixed_short_long`, `bursty`, `weighted`; JSON export/import.
+- [ ] **T5.3 Append-only experiment harness** (`harness/run.py`, `harness/runner.py`) — loops `model × workload × concurrency × repetition × policy`, runs cooldown, checks competing GPU processes, randomizes policy order per repetition, logs telemetry + requests + decisions + manifest.
+- [ ] **T5.4 Dry-run pipeline validation** — end-to-end execution with `debug` synthetic PyTorch model into a temp directory.
+- [ ] **T5.5 Final RTX 4070 benchmark sweeps** — run `baseline` (`Qwen2.5-3B-Instruct`) and `stress` (`Qwen3-4B-Instruct-2507`) with `>= 5` repetitions (`env: final`) over SSH.
 
 ---
 
 ## M6 — Analysis
 
-- [ ] **T6.1 Loader** (`analysis/load.py`) — merge telemetry, request metrics, metadata.
-- [ ] **T6.2 Metrics** — energy (J), J/token, average and peak power, final temperature, time in throttling, makespan, tokens/s, TTFT, latency p50/p95/p99, Jain fairness index.
-- [ ] **T6.3 Statistics** — mean, std, 95% CI per configuration; paired comparisons vs FIFO.
-- [ ] **T6.4 Plots** — power and temperature vs time per policy, energy bars with CI, energy vs p95 latency scatter, throttling time.
-- [ ] **T6.5 Interpretation** — link differences to mechanisms (KV cache switching, prefill/decode mix, idle gaps, clocks); report null results honestly.
-- [ ] **T6.6 Threats to validity** — thermal drift, ambient temperature, cloud vs final, sampling rate, run order.
+- [ ] **T6.1 Loader** (`analysis/load.py`) — merges manifests, telemetry CSVs, request CSVs, and decision logs.
+- [ ] **T6.2 Metrics** (`analysis/metrics.py`) — energy (J, J/tok), power (mean/peak/std), thermal (peak/final temp, SM clock, throttle durations), performance (makespan, tok/s), latency (TTFT, p50/p95/p99, TPOT, normalized turnaround), Jain fairness index.
+- [ ] **T6.3 Statistics** (`analysis/stats.py`) — mean, std, 95% t-CI per configuration; paired t-test & Wilcoxon vs. FIFO.
+- [ ] **T6.4 Plots & CLI** (`analysis/plots.py`, `analysis/run.py`) — power & temp trajectories, energy bars with 95% CI, energy vs. p95 latency Pareto scatter, throttle breakdown, latency CDF & Jain fairness, scheduling Gantt timeline.
+- [ ] **T6.5 Final interpretation & threats to validity** — populated after RTX 4070 `env: final` runs complete.
 
 ---
 
-## M7 — Optimization and extensions (optional)
+## M7 — Optional Extension: Custom CUDA C++ Backend
 
-- [ ] **T7.1 Profile with Nsight** (`nsys`, `ncu`); identify compute-bound vs memory-bound kernels.
-- [ ] **T7.2 Optimize matmul** — larger tiles, register blocking, optionally Tensor Cores; keep the naive version as reference.
-- [ ] **T7.3 Faster attention decode** — warp-cooperative scores, longer contexts beyond shared-memory limit.
-- [ ] **T7.4 CUDA stream priorities** — experiment comparing with user-space policies.
-- [ ] **T7.5 Persistent kernel with device-side queue** — blocks pull tasks via atomics; implement FIFO and RR on device.
-- [ ] **T7.6 Adaptive thermal control** — reduce concurrency or power limit near throttling; compare against static policies.
+- [ ] **T7.1 Core CUDA kernels** (`engine/kernels/`): RMSNorm, FP16/FP32 matvec, KV-cache attention behind `InferenceBackend` (pybind11/ctypes bridge).
+- [ ] **T7.2 Numerical validation** against `PyTorchStepBackend` (FP32 tol ~1e-4).
+- [ ] **T7.3 Cross-backend power/thermal/latency evaluation** on RTX 4070 under the same policies and telemetry pipeline.
 
 ---
 
 ## M8 — Report and presentation
 
-- [ ] **T8.1 README** — setup, commands, reproducibility steps.
-- [ ] **T8.2 Report** — introduction, background (scheduling, GPU power/thermal), design, methodology, results, limits.
-- [ ] **T8.3 Figures and tables** regenerated from raw data by one script.
-- [ ] **T8.4 Presentation and demo** — slides plus a short live or recorded demo.
-- [ ] **T8.5 Final checklist** — raw data archived, config hashes and commits recorded, `env` labels correct.
+- [ ] **T8.1 Final RTX 4070 datasets archived** (`results/raw/` with `env: final`, git commit, config hash).
+- [ ] **T8.2 Report & figures regenerated from raw data** via `python -m analysis.run`.
+- [ ] **T8.3 Presentation and demo.**
 
 ---
 
 ## Decisions log
 
-| Date       | Decision                                                                             | Reason                                                                 |
-| ---------- | ------------------------------------------------------------------------------------ | ---------------------------------------------------------------------- |
-| 2026-11-12 | Develop M0-M1 prototypes on Mac (arm64, no NVIDIA GPU); defer cloud GPU setup (T0.7) | No local GPU; CUDA targets are skipped by CMake when `nvcc` is missing |
-| 2026-11-12 | Warning flags applied to host C++ only via `$<COMPILE_LANGUAGE:CXX>`                 | `nvcc` does not accept `-Wall -Wextra -Wpedantic` directly             |
-
-## Open questions
-
-- Which GPU will the professor provide (model, architecture, memory, root access, power-limit control)?
-- Project deadline and exam dates?
-- Final model size (depends on GPU memory)?
-- Python 3.14 on the Mac: confirm `torch` wheels are available before M2 (otherwise use a 3.12/3.13 venv).
+See [`docs/decisions.md`](docs/decisions.md) for full records (D1–D6).

@@ -11,9 +11,11 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
+          python-version: "3.12"
       - name: Install CPU-only dependencies
-        run: pip install numpy pandas matplotlib pyyaml pytest
+        run: |
+          pip install --extra-index-url https://download.pytorch.org/whl/cpu \
+            torch transformers>=4.51.0 numpy pandas scipy matplotlib pyyaml pytest
       - name: Run tests
         run: python -m pytest -q
       - name: Configure CMake without CUDA

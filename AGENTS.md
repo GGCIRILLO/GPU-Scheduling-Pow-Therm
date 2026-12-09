@@ -4,110 +4,126 @@ Context and rules for AI coding agents working in this repository.
 
 ## Project summary
 
-**Goal:** Study how CPU/request-level scheduling policies affect GPU power, energy, and temperature during local LLM inference.
+**Goal:** Study how user-space, request-level OS scheduling policies affect GPU power, energy, temperature, throttling, latency, throughput, and fairness during local LLM inference.
 
-We build a **mini LLM inference engine in CUDA C++** with a **pluggable request scheduler**. The same set of prompts is run under each policy, and we measure GPU power, energy, temperature, throttling, and latency.
+We build a **custom step-level LLM inference engine in Python on top of PyTorch and Hugging Face Transformers** (bypassing `model.generate()`) behind a pluggable **`InferenceBackend`** interface, paired with a **pluggable request scheduler** and an NVML telemetry/harness/analysis pipeline. Time permitting, an **optional CUDA C++ backend** implementing core kernels (e.g. RMSNorm, matvec, KV-cache attention) plugs into the same `InferenceBackend` interface for cross-backend power/thermal comparison.
 
 **Policies under study (implemented in user space, at request/step level):**
 
-- FIFO (no preemption)
-- Round Robin (configurable quantum in tokens)
-- CFS-like (weighted virtual runtime, pick minimum)
-- EEVDF (virtual time, lag, eligibility, virtual deadline = vruntime + slice/weight; pick the eligible request with the earliest deadline)
+- **FIFO** (run-to-completion, no preemption)
+- **Round Robin (RR)** (configurable quantum in tokens; prefill chunk or N decode tokens)
+- **CFS-like** (weighted virtual runtime, pick runnable request with minimum `vruntime`)
+- **EEVDF** (virtual time, lag, eligibility `lag >= 0`, virtual deadline `vruntime + slice/weight`; pick eligible request with earliest deadline)
 
-**Context:** university project for Embedded Systems (GPU power/thermal management) combined with Advanced Operating Systems (scheduling). Primary deliverables: working code, reproducible experiments.
+**Context:** University project for Embedded Systems (Prof. William Fornaciari — GPU power & thermal management) and Advanced Operating Systems (Prof. Vittorio Zaccaria — scheduling theory & implementation), with RTX 4070 access via Prof. Daniele Cattaneo.
 
 ## Key design facts (read before changing things)
 
-- Linux/CUDA does not let us replace the GPU hardware scheduler. Our scheduler decides **which request advances next** (granularity: one decode step of N tokens, or one prefill chunk).
-- CFS and EEVDF here are **re-implementations at request level**, not the kernel schedulers. Never describe them as the kernel's own.
-- Prefill is compute-bound (matmul); decode is memory-bound (matvec + attention over the KV cache). This difference matters for power analysis.
-- Each request owns its KV cache. Switching requests changes memory access patterns; this is a hypothesized source of energy differences.
-- Total work is identical across policies. Expect small differences in total energy; power profile, temperature, and tail latency may differ more. Report honestly, including null results.
+- Linux/CUDA does not let us replace the GPU hardware scheduler. Our scheduler decides **which request advances next** at the granularity of one prefill chunk or one decode step of `N` tokens.
+- CFS-like and EEVDF here are **request-level re-implementations**, not the Linux kernel schedulers. Never describe them as the kernel's own.
+- Prefill is expected to be compute-bound (matmul) and decode memory-bound (matvec + KV-cache attention). Verify this empirically during calibration on the target GPU.
+- Each active request owns an isolated KV cache. Under FIFO, only one request holds a live KV cache at a time; under preemptive policies (RR, CFS, EEVDF), all interleaved requests hold live KV caches simultaneously. Switching requests changes active memory footprint, L2/GDDR6X traffic, and prefill/decode phase interleaving.
+- Every step synchronizes the GPU (`torch.cuda.synchronize()` when on CUDA) so step durations and TTFT/latency timestamps are accurate.
+- Total computational work is identical across policies for a fixed workload (greedy decoding). Expect potentially small differences in total energy; power profile, temperature trajectory, throttling, and tail latency may differ more. Report honestly, including null results.
 
-## Hardware and environment
+## Hardware, models, and environment
 
-- OS: Linux (to be confirmed). GPU: **TBD** (provided by the professor). Do not hardcode architecture, memory size, or clocks.
-- `CMAKE_CUDA_ARCHITECTURES` must be a configurable CMake variable.
-- Model size and max context length must be configurable and sized to available GPU memory.
-- Telemetry via NVML. Some counters (cumulative energy, throttle reasons) may be unavailable on some GPUs; code must detect this and degrade gracefully.
+- **Target final GPU:** Desktop Linux machine with **NVIDIA GeForce RTX 4070 (12 GB GDDR6X VRAM, Ada Lovelace `sm_89`, 504.2 GB/s, 36 MB L2, 200 W TDP)** accessed over SSH.
+- **Do not hardcode** GPU architecture, memory size, device index, clocks, or absolute filesystem paths. Everything must be configurable via `config.yaml` / CLI flags and auto-detected at runtime.
+- **Privileges and network on target machine:** Auto-detect and degrade gracefully. Never assume `sudo`, GPU power-limit write access, CPU governor write access, RAPL readability, or NVML cumulative energy counter support; record actual capabilities in metadata and `docs/env_<hostname>.md`. Support offline/cached Hugging Face models (`local_files_only` or local directory path).
+- **Selected model pair (verified in `docs/models.md`):**
+  - `baseline` (comfortable fit): `Qwen/Qwen2.5-3B-Instruct` in BF16 (3.09B params, ~5.75 GiB weights, 36 KiB/tok KV cache).
+  - `stress` (12 GB VRAM / KV-bandwidth / thermal stress): `Qwen/Qwen3-4B-Instruct-2507` in BF16 (4.02B params, ~7.49 GiB weights, 144 KiB/tok KV cache — 4× KV pressure).
+  - `debug` (offline CPU/CI tests): Tiny synthetic `Qwen2ForCausalLM` initialized in-memory.
+- **`CMAKE_CUDA_ARCHITECTURES`** remains a configurable CMake cache variable for optional CUDA C++ targets (M7).
 
 ## Repository layout
 
 ```
-engine/        CUDA/C++ inference engine (kernels/, src/, include/)
-scheduler/     Policy interface and implementations (fifo, rr, cfs, eevdf)
-telemetry/     NVML sampler (power, energy, temp, clocks, throttle reasons)
-workload/      Request/workload generator (seeded)
-harness/       Experiment runner (policy x workload x concurrency x repetitions)
-analysis/      Notebooks and scripts for metrics and plots
-tests/         Unit and numerical tests
-docs/          Design notes, report drafts
-results/       raw/ (CSV, never edited by hand) and figures/
-scripts/       check_env.sh, cooldown, helpers
-config.yaml    Experiment configuration (model, seed, quantum, policies, repetitions)
+engine/        Python step-level PyTorch engine, InferenceBackend ABC, KV cache manager,
+               dispatcher, mock backend; plus optional CUDA C++ kernels/src/include (M7)
+scheduler/     Policy ABC and request-level implementations (fifo, rr, cfs, eevdf) + decision log
+telemetry/     NVML sampler (power, energy, temp, clocks, throttle reasons), CPU RAPL/hwmon
+workload/      Fixed prompt bank and seeded deterministic workload generator
+harness/       Experiment runner (policy x workload x concurrency x repetitions), metadata
+analysis/      Raw data loader, RQ1-RQ4 metrics, CIs, paired statistical tests, and plots
+tests/         Unit, model.generate() parity, interleaving invariance, and pipeline tests
+docs/          Decisions log, model VRAM budgets, policy spec, env reports, calibration
+results/       raw/ (append-only CSVs & manifests, never edited by hand) and figures/
+scripts/       check_env.sh, calibrate.py (PyTorch + CUDA stress), cooldown.py/.sh
+config.yaml    Central experiment configuration
 ```
 
 ## Tech stack
 
-- **CUDA C++ / C++17** for the engine and host loop. Build with **CMake**.
-- **Python 3.12** for tokenizer, workload generation, orchestration, analysis: `numpy`, `pandas`, `matplotlib`, `pynvml` (`nvidia-ml-py`), `pytest`. PyTorch/Transformers are used **only as a numerical reference**, not as the final engine.
-- Profiling: Nsight Systems (`nsys`), Nsight Compute (`ncu`).
-- Kernel-side tools for baselines: `chrt`, `sched_setattr`, `perf sched`, `taskset`.
+- **Python 3.10+ (3.12 recommended):** `torch>=2.2.0`, `transformers>=4.51.0` (needed for `Qwen3`), `accelerate`, `numpy`, `pandas`, `scipy`, `matplotlib`, `nvidia-ml-py`, `pyyaml`, `pytest`.
+- **Optional CUDA C++ / C++17 (M7):** Built with CMake when `nvcc` is available; skipped cleanly otherwise.
+- **Profiling (optional, M7):** Nsight Systems (`nsys`), Nsight Compute (`ncu`).
 
 ## Roadmap (milestones)
 
-M0 project structure and environment; M1 telemetry and calibration; M2 base inference engine; M3 multi-request step execution; M4 scheduling policies; M5 workload and harness; M6 analysis; M7 optimization and extensions (tiled matmul, fused attention, stream priorities, persistent-kernel device-side queue, adaptive thermal control); M8 report and presentation.
+- **M0** Project structure and environment
+- **M1** Telemetry and calibration (NVML logger + PyTorch compute/memory synthetic calibration + cooldown)
+- **M2** PyTorch step-level inference engine behind `InferenceBackend`, validated against `model.generate()`
+- **M3** Multi-request step execution (isolated KV cache manager + dispatcher + interleaving invariance test)
+- **M4** Request-level scheduling policies (FIFO, RR, CFS-like, EEVDF) + decision log
+- **M5** Workload generator and append-only experiment harness
+- **M6** Analysis, statistics (mean/SD/95% CI, paired comparisons vs FIFO), and plots
+- **M7 (Optional)** Custom CUDA C++ backend behind `InferenceBackend` + kernel validation & cross-backend study
+- **M8** Final RTX 4070 runs, report, and presentation
 
-Core path: M0 to M6. M7 is optional. If M2 blocks progress, PyTorch can temporarily act as the engine so M3 to M6 can proceed; replace it with custom kernels afterward.
+## Core interfaces
 
-## Scheduler interface
+### Backend interface (`engine/backend.py`)
 
+```python
+class InferenceBackend(ABC):
+    def load_model(self, model_cfg: dict) -> None: ...
+    def tokenize(self, text: str) -> list[int]: ...
+    def detokenize(self, token_ids: list[int]) -> str: ...
+    def allocate_kv_cache(self, request: InferenceRequest) -> None: ...
+    def free_kv_cache(self, request: InferenceRequest) -> None: ...
+    def prefill_chunk(self, request: InferenceRequest, chunk_size: int) -> StepResult: ...
+    def decode_step(self, request: InferenceRequest, n_tokens: int) -> StepResult: ...
+    def synchronize(self) -> None: ...
+    def memory_stats(self) -> dict[str, float]: ...
 ```
-Policy:
-  on_arrival(request)
-  pick_next() -> request | none
-  on_step_done(request, tokens_run)
-  on_complete(request)
+
+### Scheduler interface (`scheduler/base.py`)
+
+```python
+class SchedulingPolicy(ABC):
+    def on_arrival(self, request: InferenceRequest) -> None: ...
+    def pick_next(self) -> tuple[InferenceRequest, int] | None: ...
+    def on_step_done(self, request: InferenceRequest, tokens_run: int, phase: str) -> None: ...
+    def on_complete(self, request: InferenceRequest) -> None: ...
 ```
 
-Request state: id, prompt tokens, generated tokens, position, KV cache handle, arrival time, weight, slice, vruntime, deadline, state. Every scheduling decision must be logged with a timestamp.
+Every scheduling decision must be logged with a monotonic timestamp, chosen request ID, phase, quantum, queue length, and relevant policy state (`vruntime`, `virtual_deadline`, `lag`, `avg_vruntime`).
 
 ## Coding conventions
 
-- Check CUDA errors after every API call and kernel launch (`cudaGetLastError()`); use a single error-check macro.
-- Kernels start simple and correct (FP32), are validated, then optimized. Keep the naive version for reference tests.
-- Every kernel needs a numerical test against PyTorch/NumPy (FP32 tolerance about 1e-4; state the tolerance if different).
-- Add short comments explaining the thread/block mapping and any `__syncthreads()` or shuffle logic. The author is learning CUDA, so prefer readable code over clever code.
-- No magic numbers: pass dimensions, quantum, seeds, and paths through config.
-- Python: type hints, `black`-style formatting. C++/CUDA: consistent `clang-format`.
+- Python: type hints, clean modular dataclasses/ABCs, deterministic RNG via explicit seeds (`random.Random` / `np.random.Generator` / `torch.Generator`).
+- No magic numbers: pass model IDs, dtypes, chunk sizes, quanta, seeds, concurrency, and paths through `config.yaml` and CLI overrides.
+- Every engine change must pass greedy output parity vs `model.generate()` AND multi-request interleaving invariance tests.
+- For optional CUDA C++ kernels (M7): check CUDA errors after every API call and kernel launch (`cudaGetLastError()`), validate against PyTorch/NumPy (FP32 tol ~1e-4), and comment thread/block mapping clearly.
 
 ## Experimental rules (important for valid results)
 
-- Same prompt set and seed for every policy.
-- Fixed CPU governor, no other GPU/CPU load, fixed GPU power limit when possible.
-- Cooldown to a fixed starting temperature before each run.
-- At least 5 repetitions per configuration; report mean, standard deviation, and confidence intervals.
-- Telemetry sampling about 10 Hz in a separate thread, monotonic timestamps; energy = integral of power over time (trapezoid), cross-checked with the NVML energy counter if available.
-- Metrics: energy (J), J/token, average and peak power, final temperature, time in throttling, makespan, latency p50/p95/p99, TTFT, token/s, Jain fairness index.
-- Raw results in `results/raw/` are append-only; never overwrite or edit them. Record metadata (policy, seed, start temperature, config hash, git commit).
-
-## What agents should do
-
-- Read this file and `docs/` before making changes; keep changes small and scoped to one task or milestone.
-- Explain non-obvious CUDA decisions in comments or the PR description.
-- Add or update tests with every behavior change.
-- Ask the human when GPU-specific information, model choice, or experiment parameters are unknown; do not guess.
+- Same prompt set, seed, and greedy decoding across every policy.
+- Check for other active GPU processes before starting; auto-record CPU governor and GPU power limit; lock them only when permitted and requested.
+- Cooldown to a fixed starting temperature (default 45 °C, stable window 5 s) before every run.
+- Randomize or interleave policy execution order across repetitions (seeded) to prevent ambient thermal drift bias.
+- At least 5 repetitions per configuration; report mean, standard deviation, and 95% confidence intervals.
+- Telemetry sampling at ~10 Hz in a background thread with monotonic timestamps; energy = trapezoid integral of power over time, cross-checked against the NVML cumulative energy counter when available.
+- Raw results in `results/raw/` are **append-only**: never overwrite, edit, or delete them. Record full metadata (`policy`, `model_profile`, `model_id`, `dtype`, `seed`, `repetition`, `start_temp_c`, `config_hash`, `git_commit`, `hostname`, `gpu_name`, `env`).
+- Label every dataset with `env: local | cloud | final`. Final reported results come only from the target RTX 4070 desktop.
 
 ## What agents must not do
 
-- Do not claim the user-space CFS/EEVDF are the Linux kernel schedulers.
-- Do not change the experimental protocol, seeds, or metrics definitions without recording it in `docs/`.
-- Do not edit or delete files in `results/raw/`.
-- Do not add heavy dependencies (e.g., replacing the custom engine with a full framework) without discussion.
-- Do not hardcode GPU architecture, device index, memory sizes, or paths.
-- Do not fabricate benchmark numbers; every number in docs must come from a logged run.
-
-## Definition of done (per task)
-
-Builds cleanly, tests pass, kernel results match the reference, configuration is documented, and any new experiment writes reproducible output with metadata.
+- Do not claim user-space CFS-like / EEVDF are the Linux kernel schedulers.
+- Do not bypass `InferenceBackend` by calling `model.generate()` inside the serving loop (`model.generate()` is only for parity tests).
+- Do not change the experimental protocol, seeds, or metric definitions without documenting the change in `docs/decisions.md`.
+- Do not edit or delete files in `results/raw/`, and never write synthetic/dry-run test data into `results/raw/` (use temporary directories for tests/dry-runs).
+- Do not hardcode GPU architectures, device indices, VRAM limits, or absolute paths.
+- Do not fabricate benchmark numbers; every number in docs or reports must come from a logged run.
