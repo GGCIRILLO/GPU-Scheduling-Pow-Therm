@@ -47,10 +47,15 @@ class _SyntheticTokenizer:
         self.pad_token_id = eos_token_id if eos_token_id is not None else 0
 
     def encode(self, text: str, add_special_tokens: bool = False) -> list[int]:
+        # Deterministic 4-byte-chunk encoding (~4 chars/token, matching typical BPE ratios)
         raw = text.encode("utf-8")
         low = 1 if self.eos_token_id == 0 else 0
         span = max(1, self.vocab_size - low)
-        ids = [low + (b % span) for b in raw]
+        ids = []
+        for i in range(0, len(raw), 4):
+            chunk = raw[i : i + 4]
+            val = int.from_bytes(chunk, "little")
+            ids.append(low + (val % span))
         return ids if ids else [low]
 
     def decode(self, token_ids: list[int], skip_special_tokens: bool = True) -> str:

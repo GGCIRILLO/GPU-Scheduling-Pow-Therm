@@ -178,6 +178,11 @@ class KVCacheManager:
             except Exception:
                 pass
 
+    def reset_peaks(self) -> None:
+        """Reset cumulative peak tracking before a new benchmark run."""
+        self.peak_kv_bytes = self.total_kv_bytes()
+        self.peak_active_requests = len(self._caches)
+
     def total_kv_bytes(self) -> int:
         """Sum of live KV-cache tensor bytes across all active requests."""
         return sum(kv_cache_nbytes(c) for c in self._caches.values())

@@ -13,7 +13,7 @@ Living task tracker. Update it at the end of every work session.
 
 ## RESUME HERE
 
-- **Current milestone:** M0–M4 implemented and verified on CPU (86 tests passing); next is M5 (workload generator + append-only experiment harness) and M6 (analysis + plots)
+- **Current milestone:** M0–M5 code implemented and verified on CPU (98 tests passing, end-to-end `harness.run` dry-run verified); next is M6 (analysis, statistics & plots) and SSH runs on RTX 4070
 - **Target GPU:** NVIDIA GeForce RTX 4070 (Desktop, 12 GB VRAM, `sm_89`, 504.2 GB/s, 36 MB L2, 200 W TDP) accessed via SSH (Prof. Cattaneo)
 - **Selected model pair (BF16, ungated, verified in `docs/models.md`):**
   - `baseline` (comfortable fit): `Qwen/Qwen2.5-3B-Instruct` (3.09B, ~5.75 GiB weights, 36 KiB/tok KV cache)
@@ -33,7 +33,7 @@ Living task tracker. Update it at the end of every work session.
 | M2  | PyTorch step-level inference engine              | [x]    | CPU parity no, GPU yes  |
 | M3  | Multi-request step execution & KV cache manager  | [x]    | CPU tests no, GPU yes   |
 | M4  | Request-level scheduling policies                | [x]    | no                      |
-| M5  | Workload generator and experiment harness        | [~]    | code no, final run yes  |
+| M5  | Workload generator and experiment harness        | [~]    | code done, final run    |
 | M6  | Analysis, statistics, and plotting               | [~]    | code no, final data yes |
 | M7  | Optional extension: custom CUDA C++ backend      | [ ]    | yes (time permitting)   |
 | M8  | Final RTX 4070 experiments, report, presentation | [ ]    | yes                     |
@@ -118,10 +118,10 @@ Core path: M0 → M6 → M8 (on RTX 4070). M7 (custom CUDA C++ backend behind `I
 
 ## M5 — Workload and harness
 
-- [ ] **T5.1 Fixed versioned prompt bank** (`workload/prompts.json`) — curated prompts across short, medium, and long lengths.
-- [ ] **T5.2 Seeded workload generator** (`workload/generate.py`) — profiles: `homogeneous`, `mixed_short_long`, `bursty`, `weighted`; JSON export/import.
-- [ ] **T5.3 Append-only experiment harness** (`harness/run.py`, `harness/runner.py`) — loops `model × workload × concurrency × repetition × policy`, runs cooldown, checks competing GPU processes, randomizes policy order per repetition, logs telemetry + requests + decisions + manifest.
-- [ ] **T5.4 Dry-run pipeline validation** — end-to-end execution with `debug` synthetic PyTorch model into a temp directory.
+- [x] **T5.1 Fixed versioned prompt bank** (`workload/prompts.json`) — curated prompts across short, medium, and long lengths.
+- [x] **T5.2 Seeded workload generator** (`workload/generate.py`) — profiles: `homogeneous`, `mixed_short_long`, `bursty`, `weighted`; JSON export/import.
+- [x] **T5.3 Append-only experiment harness** (`harness/run.py`, `harness/runner.py`) — loops `model × workload × concurrency × repetition × policy`, runs cooldown, checks competing GPU processes, randomizes policy order per repetition, logs telemetry + requests + decisions + manifest.
+- [x] **T5.4 Dry-run pipeline validation** — end-to-end execution with `debug` synthetic PyTorch model into a temp directory.
 - [ ] **T5.5 Final RTX 4070 benchmark sweeps** — run `baseline` (`Qwen2.5-3B-Instruct`) and `stress` (`Qwen3-4B-Instruct-2507`) with `>= 5` repetitions (`env: final`) over SSH.
 
 ---
