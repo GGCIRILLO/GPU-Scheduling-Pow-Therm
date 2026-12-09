@@ -118,8 +118,8 @@ Core path: M0 → M6 → M8 (on RTX 4070). M7 (custom CUDA C++ backend behind `I
 
 ## M5 — Workload and harness
 
-- [x] **T5.1 Fixed versioned prompt bank** (`workload/prompts.json`) — curated prompts across short, medium, and long lengths.
-- [x] **T5.2 Seeded workload generator** (`workload/generate.py`) — profiles: `homogeneous`, `mixed_short_long`, `bursty`, `weighted`; JSON export/import.
+- [x] **T5.1 Fixed versioned prompt bank** (`workload/prompts.json`, built via `scripts/build_prompt_bank.py`) — 256 unique real prompts (64 each across `short`, `medium`, `long`, `xlong` buckets) from `databricks/databricks-dolly-15k` and `abisee/cnn_dailymail` with exact Qwen token lengths.
+- [x] **T5.2 Seeded workload generator** (`workload/generate.py`) — profiles: `homogeneous`, `mixed_short_long`, `bursty`, `weighted`, `vram_stress`; JSON export/import.
 - [x] **T5.3 Append-only experiment harness** (`harness/run.py`, `harness/runner.py`) — loops `model × workload × concurrency × repetition × policy`, runs cooldown, checks competing GPU processes, randomizes policy order per repetition, logs telemetry + requests + decisions + manifest.
 - [x] **T5.4 Dry-run pipeline validation** — end-to-end execution with `debug` synthetic PyTorch model into a temp directory.
 - [ ] **T5.5 Final RTX 4070 benchmark sweeps** — run `baseline` (`Qwen2.5-3B-Instruct`) and `stress` (`Qwen3-4B-Instruct-2507`) with `>= 5` repetitions (`env: final`) over SSH.

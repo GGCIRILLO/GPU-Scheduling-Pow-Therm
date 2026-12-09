@@ -6,30 +6,47 @@ import pytest
 from workload import WorkloadSpec, generate_workload, load_prompt_bank
 
 
-def test_prompt_bank_has_all_length_buckets_and_increasing_lengths():
+def test_prompt_bank_has_256_unique_stratified_real_prompts():
     version, digest, by_bucket = load_prompt_bank()
-    assert version == "1.0.0"
+    assert version == "2.0.0"
     assert len(digest) == 16
-    assert len(by_bucket["short"]) >= 8
-    assert len(by_bucket["medium"]) >= 8
-    assert len(by_bucket["long"]) >= 8
 
-    mean_short = sum(len(p["text"]) for p in by_bucket["short"]) / len(by_bucket["short"])
-    mean_med = sum(len(p["text"]) for p in by_bucket["medium"]) / len(by_bucket["medium"])
-    mean_long = sum(len(p["text"]) for p in by_bucket["long"]) / len(by_bucket["long"])
-    assert mean_short < mean_med < mean_long
+    for bucket in ("short", "medium", "long", "xlong"):
+        assert len(by_bucket[bucket]) == 64
+
+    all_prompts = [p for b in ("short", "medium", "long", "xlong") for p in by_bucket[b]]
+    assert len(all_prompts) == 256
+    assert len({p["text"] for p in all_prompts}) == 256
+    assert len({p["id"] for p in all_prompts}) == 256
+
+    # Verify provenance metadata and strictly increasing bucket token lengths
+    means = {}
+    for bucket in ("short", "medium", "long", "xlong"):
+        toks = [p["token_count_qwen"] for p in by_bucket[bucket]]
+        means[bucket] = sum(toks) / len(toks)
+        for p in by_bucket[bucket]:
+            assert p["source_dataset"] in (
+                "databricks/databricks-dolly-15k",
+                "abisee/cnn_dailymail",
+            )
+            assert isinstance(p["source_row_idx"], int)
+
+    assert means["short"] < means["medium"] < means["long"] < means["xlong"]
 
 
-@pytest.mark.parametrize("profile", ["homogeneous", "mixed_short_long", "bursty", "weighted"])
-def test_workload_generation_is_strictly_deterministic(profile: str):
-    w1 = generate_workload(profile=profile, num_requests=16, seed=42)
-    w2 = generate_workload(profile=profile, num_requests=16, seed=42)
-    w3 = generate_workload(profile=profile, num_requests=16, seed=99)
+@pytest.mark.parametrize(
+    "profile", ["homogeneous", "mixed_short_long", "bursty", "weighted", "vram_stress"]
+)
+def test_workload_generation_is_strictly_deterministic_and_unique_at_64(profile: str):
+    w1 = generate_workload(profile=profile, num_requests=64, seed=42)
+    w2 = generate_workload(profile=profile, num_requests=64, seed=42)
+    w3 = generate_workload(profile=profile, num_requests=64, seed=99)
 
     assert w1.to_dict() == w2.to_dict()
     assert w1.spec_sha256 == w2.spec_sha256
-    assert len(w1.requests) == 16
-    # Different seed should alter ordering or values
+    assert len(w1.requests) == 64
+    # With 64 prompts per bucket, a 64-request run must have zero duplicate prompts
+    assert len({r.prompt_id for r in w1.requests}) == 64
     assert w1.to_dict() != w3.to_dict()
 
 
@@ -48,7 +65,13 @@ def test_bursty_has_discrete_burst_timestamps():
         "bursty",
         num_requests=12,
         seed=42,
-        workload_cfg={"bursty": {"burst_size": 4, "inter_burst_s": 3.0, "max_new_tokens_range": [32, 64]}},
+        workload_cfg={
+            "bursty": {
+                "burst_size": 4,
+                "inter_burst_s": 3.0,
+                "max_new_tokens_range": [32, 64],
+            }
+        },
     )
     arrivals = [r.arrival_time_s for r in w.requests]
     assert arrivals == [0.0] * 4 + [3.0] * 4 + [6.0] * 4
@@ -60,6 +83,12 @@ def test_weighted_profile_assigns_heterogeneous_weights_and_slices():
     slices = {r.slice_tokens for r in w.requests}
     assert weights == {1.0, 2.0, 4.0}
     assert slices == {8, 16, 32}
+
+
+def test_vram_stress_uses_xlong_bucket():
+    w = generate_workload("vram_stress", num_requests=16, seed=42)
+    assert all(r.bucket == "xlong" for r in w.requests)
+    assert all(r.max_new_tokens == 256 for r in w.requests)
 
 
 def test_workload_json_roundtrip_and_fresh_requests(tmp_path):

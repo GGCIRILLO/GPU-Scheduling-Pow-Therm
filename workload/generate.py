@@ -119,7 +119,12 @@ def load_prompt_bank(
     data = json.loads(raw_bytes.decode("utf-8"))
 
     version = str(data.get("version", "1.0.0"))
-    by_bucket: dict[str, list[dict[str, Any]]] = {"short": [], "medium": [], "long": []}
+    by_bucket: dict[str, list[dict[str, Any]]] = {
+        "short": [],
+        "medium": [],
+        "long": [],
+        "xlong": [],
+    }
     for entry in data.get("prompts", []):
         bucket = str(entry.get("bucket", "medium"))
         by_bucket.setdefault(bucket, []).append(entry)
@@ -297,10 +302,37 @@ def generate_workload(
                 )
             )
 
+    elif key == "vram_stress":
+        p_cfg = cfg.get("vram_stress", {})
+        base_gen = int(p_cfg.get("max_new_tokens", 256))
+        arrival_mode = str(p_cfg.get("arrival_mode", "burst"))
+        rate = float(p_cfg.get("arrival_rate_rps", 4.0))
+        pool = list(by_bucket.get("xlong") or by_bucket["long"])
+        rng.shuffle(pool)
+
+        t = 0.0
+        for i in range(num_requests):
+            if i > 0 and arrival_mode in ("staggered", "poisson"):
+                t += rng.expovariate(max(rate, 1e-6))
+            prompt = pool[i % len(pool)]
+            specs.append(
+                RequestSpec(
+                    request_id=f"req_{i:03d}",
+                    prompt_id=prompt["id"],
+                    bucket=prompt.get("bucket", "xlong"),
+                    prompt_text=prompt["text"],
+                    max_new_tokens=_scale_tokens(base_gen, token_scale, max_new_tokens_cap),
+                    arrival_time_s=round(t, 4),
+                    weight=1.0,
+                    slice_tokens=32,
+                    priority_class="xlong",
+                )
+            )
+
     else:
         raise ValueError(
             f"Unknown workload profile: {profile!r}. "
-            "Expected one of: homogeneous, mixed_short_long, bursty, weighted."
+            "Expected one of: homogeneous, mixed_short_long, bursty, weighted, vram_stress."
         )
 
     return WorkloadSpec(
@@ -318,7 +350,7 @@ def main() -> None:
     parser.add_argument(
         "--profile",
         default="mixed_short_long",
-        choices=["homogeneous", "mixed_short_long", "bursty", "weighted"],
+        choices=["homogeneous", "mixed_short_long", "bursty", "weighted", "vram_stress"],
     )
     parser.add_argument("--num-requests", type=int, default=32)
     parser.add_argument("--seed", type=int, default=42)

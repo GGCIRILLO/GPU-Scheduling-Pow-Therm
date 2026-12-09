@@ -67,3 +67,15 @@ This document records major technical and methodological decisions per `AGENTS.m
   - For CFS-like and EEVDF accounting, prefill tokens can be weighted relative to decode tokens (`prefill_token_cost`, configurable in `config.yaml`, default `0.25` to reflect that chunked prefill amortizes weight reads across many tokens vs. 1 token/read in decode; setting `1.0` reverts to raw token counts).
   - EEVDF maintains system virtual time $$V$$ as the exact weight-averaged virtual runtime of active requests ($$V = \frac{\sum w_j v_j}{\sum w_j}$$, matching Linux 6.6 `avg_vruntime`), guaranteeing exact zero-sum lag conservation and that at least one active request is always eligible ($$v_i \le V$$).
 - **Rationale:** Prevents floating-point eligibility deadlocks, ensures late arrivals enter with zero lag (immediately eligible without starving running requests), and accurately models the cost difference between chunked prefill and autoregressive decode. See `docs/policies.md`.
+
+---
+
+## D7 — Stratified 256-Prompt Bank from Dolly-15k & CNN/DailyMail
+
+- **Date:** 2026-12-09
+- **Decision:** Replace the initial 24 hand-written prompts with a frozen, versioned **256-prompt benchmark bank** (`workload/prompts.json`, v2.0.0) generated reproducibly via `scripts/build_prompt_bank.py --seed 42` from two ungated public datasets, with exact token lengths measured by the `Qwen/Qwen2.5-3B-Instruct` tokenizer:
+  - `short` (64 prompts, 24–80 tokens, median 33): `databricks/databricks-dolly-15k` (CC-BY-SA-3.0, stratified across categories)
+  - `medium` (64 prompts, 198–378 tokens, median 273): `databricks/databricks-dolly-15k` (CC-BY-SA-3.0, instruction + context passages)
+  - `long` (64 prompts, 512–887 tokens, median 650): `abisee/cnn_dailymail` (`3.0.0/test`, Apache-2.0, news summarization)
+  - `xlong` (64 prompts, 902–1372 tokens, median 1053): `abisee/cnn_dailymail` (`3.0.0/test`, Apache-2.0, long-article VRAM stress)
+- **Rationale:** Eliminates prompt repetition up to `num_requests = 64` per bucket (avoiding small-sample natural-EOS bias), replaces self-referential prompts with standard real-world NLP/serving corpora with row-level provenance (`source_dataset`, `source_row_idx`), adds `xlong` prompts (`vram_stress` workload profile) capable of pushing `Qwen/Qwen3-4B-Instruct-2507` close to the RTX 4070's 12 GB VRAM limit, and keeps SSH execution offline-safe by freezing the sampled JSON in the repository.
