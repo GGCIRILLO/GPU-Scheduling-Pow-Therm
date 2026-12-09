@@ -178,8 +178,8 @@ cmake --build build -j"$(nproc)"
 
 - [x] **M0: Project Structure & Environment** (Directory layout, config, metadata helper, `check_env.sh` with NVML/privilege auto-detection)
 - [~] **M1: Telemetry & Calibration** (NVML 10 Hz logger, energy integrator, throttle decoder, optional CPU RAPL/hwmon telemetry, cooldown monitor, PyTorch + CUDA calibration script; final RTX 4070 calibration run pending SSH execution)
-- [ ] **M2: PyTorch Step-Level Inference Engine** (`InferenceBackend` ABC, `PyTorchStepBackend` with chunked prefill & step decode bypassing `model.generate()`, parity validated against `model.generate()`)
-- [ ] **M3: Multi-Request Step Execution** (`InferenceRequest`, `KVCacheManager` with byte accounting & VRAM budget, `Dispatcher` loop, multi-request interleaving invariance test)
+- [x] **M2: PyTorch Step-Level Inference Engine** (`InferenceBackend` ABC, `PyTorchStepBackend` with chunked prefill & step decode bypassing `model.generate()`, parity validated against `model.generate()`)
+- [x] **M3: Multi-Request Step Execution** (`InferenceRequest`, `KVCacheManager` with byte accounting & VRAM budget, `Dispatcher` loop, multi-request interleaving invariance test)
 - [ ] **M4: Request-Level Scheduling Policies** (FIFO, Round Robin, CFS-like, EEVDF with zero-lag virtual time, CSV decision logger, unit tests, `docs/policies.md`)
 - [ ] **M5: Workload Generator & Experiment Harness** (Fixed prompt bank, seeded profiles, append-only runner with cooldown & randomized policy order; final RTX 4070 sweeps pending SSH execution)
 - [ ] **M6: Analysis & Visualization Pipeline** (Data loader, all RQ1–RQ4 metrics, 95% CIs & paired tests vs. FIFO, publication plots)

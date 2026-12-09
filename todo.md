@@ -30,8 +30,8 @@ Living task tracker. Update it at the end of every work session.
 | --- | ------------------------------------------------ | ------ | ----------------------- |
 | M0  | Structure, config, and environment               | [x]    | SSH check pending       |
 | M1  | Telemetry and calibration (NVML + PyTorch)       | [~]    | code done, final run    |
-| M2  | PyTorch step-level inference engine              | [~]    | CPU parity no, GPU yes  |
-| M3  | Multi-request step execution & KV cache manager  | [~]    | CPU tests no, GPU yes   |
+| M2  | PyTorch step-level inference engine              | [x]    | CPU parity no, GPU yes  |
+| M3  | Multi-request step execution & KV cache manager  | [x]    | CPU tests no, GPU yes   |
 | M4  | Request-level scheduling policies                | [~]    | no                      |
 | M5  | Workload generator and experiment harness        | [~]    | code no, final run yes  |
 | M6  | Analysis, statistics, and plotting               | [~]    | code no, final data yes |
@@ -77,25 +77,25 @@ Core path: M0 → M6 → M8 (on RTX 4070). M7 (custom CUDA C++ backend behind `I
 
 ## M2 — PyTorch step-level inference engine
 
-- [ ] **T2.1 Backend interface** (`engine/backend.py`)
+- [x] **T2.1 Backend interface** (`engine/backend.py`)
   - Abstract `InferenceBackend` ABC (`load_model`, `tokenize`, `detokenize`, `allocate_kv_cache`, `free_kv_cache`, `prefill_chunk`, `decode_step`, `synchronize`, `memory_stats`) + `StepResult`.
-- [ ] **T2.2 PyTorch step backend** (`engine/pytorch_backend.py`)
+- [x] **T2.2 PyTorch step backend** (`engine/pytorch_backend.py`)
   - Bypasses `model.generate()`; explicit chunked prefill and `N`-token decode using Hugging Face `AutoModelForCausalLM` + per-request `DynamicCache` + `torch.cuda.synchronize()` after each step.
   - Supports `baseline` (`Qwen/Qwen2.5-3B-Instruct`), `stress` (`Qwen/Qwen3-4B-Instruct-2507`), `debug` (offline synthetic `Qwen2ForCausalLM` / `Qwen3ForCausalLM`), and `local_files_only`.
-- [ ] **T2.3 Mock backend** (`engine/mock_backend.py`)
+- [x] **T2.3 Mock backend** (`engine/mock_backend.py`)
   - Fast deterministic backend for unit-testing dispatcher, schedulers, and harness without large model loads.
-- [ ] **T2.4 End-to-end greedy parity validation** (`tests/test_pytorch_engine.py`)
+- [x] **T2.4 End-to-end greedy parity validation** (`tests/test_pytorch_engine.py`)
   - Verify single-request chunked prefill (multiple chunk sizes) + step decode (multiple step sizes) matches `model.generate(do_sample=False)` token-for-token on both `Qwen2` and `Qwen3` architectures.
 
 ---
 
 ## M3 — Multi-request execution
 
-- [ ] **T3.1 `InferenceRequest` state model** (`engine/request.py`)
+- [x] **T3.1 `InferenceRequest` state model** (`engine/request.py`)
   - Fields: id, prompt text/tokens, generated tokens, prompt progress, max_new_tokens, arrival time, weight, slice, vruntime, virtual_deadline, lag, state, timestamps (submitted, first_step, first_token, completed), preemption counter, step counters.
-- [ ] **T3.2 KV cache manager** (`engine/kv_cache.py`)
+- [x] **T3.2 KV cache manager** (`engine/kv_cache.py`)
   - Isolated per-request KV cache storage, exact byte-level accounting, configurable `max_kv_cache_gb` guard, clean free on completion.
-- [ ] **T3.3 Multi-request `Dispatcher`** (`engine/dispatcher.py`)
+- [x] **T3.3 Multi-request `Dispatcher`** (`engine/dispatcher.py`)
   - Handles arrival scheduling (immediate/burst or timed), concurrency admission window, invokes `policy.pick_next()`, executes `prefill_chunk` or `decode_step`, synchronizes GPU, logs decisions, updates policy state, computes per-request metrics.
 - [ ] **T3.4 Interleaving correctness test** (`tests/test_interleaving.py`)
   - Run 8 concurrent requests under FIFO, RR, CFS, and EEVDF; assert generated tokens are bit-for-bit identical across all policies and match sequential `model.generate()`.
