@@ -1,0 +1,150 @@
+{
+  "version": "1.0.0",
+  "description": "Fixed, versioned English prompt bank spanning short, medium, and long lengths for reproducible GPU scheduling benchmarks.",
+  "prompts": [
+    {
+      "id": "short_01",
+      "bucket": "short",
+      "category": "systems",
+      "text": "Explain in three concise sentences the difference between preemptive and non-preemptive CPU scheduling, and give one concrete workload where preemption reduces tail latency."
+    },
+    {
+      "id": "short_02",
+      "bucket": "short",
+      "category": "gpu",
+      "text": "Why is the autoregressive decode phase of a decoder-only Transformer typically memory-bandwidth bound while the prompt prefill phase is compute bound?"
+    },
+    {
+      "id": "short_03",
+      "bucket": "short",
+      "category": "os",
+      "text": "Define virtual runtime in Linux CFS and explain why newly arriving runnable tasks are initialized near min_vruntime instead of zero."
+    },
+    {
+      "id": "short_04",
+      "bucket": "short",
+      "category": "os",
+      "text": "In the EEVDF scheduler, what does it mean for a task to have positive lag, and how does eligibility prevent a task with a very small slice from starving heavier tasks?"
+    },
+    {
+      "id": "short_05",
+      "bucket": "short",
+      "category": "hardware",
+      "text": "Briefly describe how GPU dynamic voltage and frequency scaling interacts with thermal throttling and power capping under sustained matrix multiplication workloads."
+    },
+    {
+      "id": "short_06",
+      "bucket": "short",
+      "category": "metrics",
+      "text": "Write the formula for Jain's fairness index across N competing requests and explain what values of 1.0 and 1/N represent."
+    },
+    {
+      "id": "short_07",
+      "bucket": "short",
+      "category": "ml",
+      "text": "How does Grouped-Query Attention reduce per-token KV-cache memory footprint compared to standard Multi-Head Attention? Show the memory formula."
+    },
+    {
+      "id": "short_08",
+      "bucket": "short",
+      "category": "coding",
+      "text": "Write a short Python function that computes trapezoidal integration of power samples in Watts over monotonic timestamps in seconds to return energy in Joules."
+    },
+    {
+      "id": "medium_01",
+      "bucket": "medium",
+      "category": "systems",
+      "text": "Consider a local inference server handling concurrent LLM requests on a single consumer GPU with 12 GB of VRAM. Requests arrive with heterogeneous prompt lengths and target output lengths. Compare how First-In First-Out (FIFO) run-to-completion scheduling and Round Robin token-quantum scheduling behave across three dimensions: Time to First Token (TTFT), peak active KV-cache memory occupancy, and context-switch overhead. Explain why FIFO holds only a single request's KV cache resident at any instant when memory is allocated lazily, whereas Round Robin must keep the KV caches of all interleaved requests live in VRAM simultaneously until completion. Discuss what happens to head-of-line blocking when a short 32-token interactive query arrives immediately behind a 256-token analytical request, and describe one scenario where FIFO might still achieve slightly lower total makespan or energy per token."
+    },
+    {
+      "id": "medium_02",
+      "bucket": "medium",
+      "category": "os",
+      "text": "Explain the design of the Earliest Eligible Virtual Deadline First (EEVDF) scheduling algorithm introduced by Stoica and Abdel-Wahab and adopted as the default CPU scheduler in Linux 6.6. Clearly define system virtual time V(t), individual task virtual runtime v_i, task weight w_i, desired time slice q_i, lag, eligibility, and virtual deadline d_i. Show algebraically why maintaining system virtual time as the weight-averaged virtual runtime of active tasks enforces zero-sum lag across the runnable set, and explain why this invariant guarantees that at least one active task is always eligible. Finally, contrast EEVDF with Linux's older CFS policy when two tasks have identical weights but one requests a shorter latency-sensitive slice than the other."
+    },
+    {
+      "id": "medium_03",
+      "bucket": "medium",
+      "category": "hardware",
+      "text": "You are designing a reproducible thermal and power benchmark on an NVIDIA Ada Lovelace desktop GPU (200 W TDP, 504 GB/s GDDR6X bandwidth, 36 MB L2 cache) accessed over SSH without guaranteed root privileges. Outline an experimental protocol that minimizes confounding variables such as ambient temperature drift, residual heat from prior runs, background GPU processes, and CPU frequency scaling. Explain why cooling down to a fixed temperature baseline with a stability window before every run is necessary, why randomizing or interleaving policy order across repetitions protects against slow ambient heating, and how trapezoidal power integration at 10 Hz should be cross-checked against hardware cumulative energy counters when available."
+    },
+    {
+      "id": "medium_04",
+      "bucket": "medium",
+      "category": "gpu",
+      "text": "Analyze the roofline characteristics of modern decoder-only language model inference in BF16 precision. During chunked prefill of C tokens, projection layers execute matrix-matrix multiplications of shape [C, d_model] x [d_model, d_out], whereas during single-request autoregressive decode they execute matrix-vector products of shape [1, d_model] x [d_model, d_out]. Calculate the approximate arithmetic intensity (FLOPs per byte loaded from HBM/GDDR6X) for both phases assuming BF16 weights and C = 256. Explain how the shift between compute-bound prefill chunks and memory-bound decode steps changes instantaneous SM utilization, board power draw, and temperature rise, and hypothesize how interleaving prefill chunks of arriving requests with decode steps of active requests could affect power variance."
+    },
+    {
+      "id": "medium_05",
+      "bucket": "medium",
+      "category": "coding",
+      "text": "Design a clean Python architecture for a step-level LLM inference engine that bypasses Hugging Face's high-level model.generate() loop while guaranteeing token-for-token greedy decoding parity with model.generate(do_sample=False). Specify the exact abstractions needed: an abstract backend interface supporting prefill_chunk(request, chunk_size) and decode_step(request, n_tokens), an isolated per-request KV cache manager with byte-level accounting and VRAM budget checks, and a multi-request dispatcher loop. Explain how position_ids and cache_position must be constructed during multi-chunk prefill and autoregressive decode, why the first output token is emitted only on the final prefill chunk, and why explicit GPU synchronization at every step boundary is required for accurate latency and telemetry attribution."
+    },
+    {
+      "id": "medium_06",
+      "bucket": "medium",
+      "category": "metrics",
+      "text": "In evaluating user-space request schedulers for LLM serving, mean latency alone often hides severe regressions experienced by interactive users. Define and compare the following evaluation metrics: makespan, system throughput (generated tokens/s), Time to First Token (TTFT), Time Per Output Token (TPOT), p50/p95/p99 request completion latency, normalized turnaround time (slowdown), energy per generated token (J/token), and Jain's fairness index. Explain how to report uncertainty over five or more repetitions using Student-t 95% confidence intervals, and justify using paired statistical tests (paired t-test and Wilcoxon signed-rank test) against a FIFO baseline when every policy executes the exact same seeded workload."
+    },
+    {
+      "id": "medium_07",
+      "bucket": "medium",
+      "category": "ml",
+      "text": "Compare two candidate decoder-only models for an energy and scheduling study on a 12 GB VRAM GPU: a 3B-parameter model using aggressive Grouped-Query Attention (2 KV heads across 36 layers) versus a 4B-parameter model using 8 KV heads across 36 layers, both in native BF16. Compute their static weight memory footprints and per-token KV-cache sizes, and evaluate total VRAM utilization at 1, 8, and 16 concurrent 1024-token requests. Explain why running a 7B model quantized to 4-bit NF4 does not necessarily stress VRAM capacity or decode memory bandwidth more heavily than a 4B native BF16 model, and discuss how dequantization kernels can confound pure compute-vs-memory roofline comparisons."
+    },
+    {
+      "id": "medium_08",
+      "bucket": "medium",
+      "category": "systems",
+      "text": "When benchmarking energy consumption on modern GPUs, differences in total Joules across request scheduling policies for an identical workload may be small or statistically indistinguishable (a null result), while peak power, power variance, thermal throttling duration, and p95 latency may differ substantially. Discuss three physical mechanisms that could cause a genuine total-energy difference between FIFO and preemptive policies—such as static leakage power during makespan differences, L2 cache eviction across interleaved KV caches, and clock-frequency shifts under thermal or power-cap throttling—and explain how to distinguish real physical effects from measurement noise or synchronization artifacts."
+    },
+    {
+      "id": "long_01",
+      "bucket": "long",
+      "category": "systems",
+      "text": "Context: You are preparing the methodology section of an Embedded Systems and Advanced Operating Systems research study investigating how user-space request scheduling policies influence GPU power draw, total energy consumption, thermal trajectories, clock throttling, and tail latency during local LLM inference. The testbed is a dedicated Linux desktop equipped with an NVIDIA GeForce RTX 4070 (12 GB GDDR6X, Ada Lovelace architecture, 46 streaming multiprocessors, 36 MB L2 cache, 504.2 GB/s memory bandwidth, 200 W board TDP). Because user-space software cannot replace the GPU's hardware warp or thread-block scheduler, scheduling occurs at the request-step boundary: before each step, a pluggable policy selects which active request advances by either one prefill chunk of C tokens or one decode quantum of N tokens. Four policies are evaluated on identical seeded prompt sets under deterministic greedy decoding: (1) FIFO run-to-completion with zero preemption, (2) Round Robin with configurable token quantum, (3) a CFS-like weighted virtual runtime policy with monotonic min_vruntime arrival placement, and (4) an EEVDF policy implementing exact weighted system virtual time, per-request lag, eligibility filtering, and earliest virtual deadline selection. To avoid confounding GPU synchronization overhead with scheduling order, FIFO executes at the same decode step granularity as preemptive policies while always keeping the head-of-queue request selected until completion.\n\nTask: Write a structured technical analysis covering four parts. First, explain how the dual-phase nature of Transformer inference (compute-bound chunked prefill vs. memory-bound single-token decode) interacts with the four scheduling policies under a mixed short-and-long prompt workload. Second, analyze peak live KV-cache residency under FIFO versus RR, CFS, and EEVDF, explicitly relating per-request KV-cache size (36 MiB for Qwen2.5-3B vs. 144 MiB for Qwen3-4B at 1024 tokens) to the RTX 4070's 36 MB L2 cache and 12 GB VRAM ceiling. Third, discuss potential threats to internal and external validity—including ambient thermal drift, NVML 10 Hz sampling aliasing, PyTorch caching allocator fragmentation, and eager-mode host launch overhead—and specify concrete experimental controls for each. Fourth, propose clear criteria for interpreting both positive differences and null energy results honestly."
+    },
+    {
+      "id": "long_02",
+      "bucket": "long",
+      "category": "os",
+      "text": "Context: Classical operating system schedulers such as FIFO, Round Robin, Completely Fair Scheduler (CFS), and Earliest Eligible Virtual Deadline First (EEVDF) were originally designed for CPU time-sharing across general-purpose processes whose execution bursts are largely fungible and whose context switches incur relatively modest TLB and L1/L2 cache penalties. Translating these policies to request-level LLM serving on a single GPU introduces fundamental structural differences. First, LLM requests are non-homogeneous across time: every request starts with a parallelizable, compute-intensive prefill phase whose execution cost scales sub-linearly per token due to batched GEMM amortization, followed by a sequential, memory-bandwidth-bound decode phase whose per-token cost grows slowly with KV-cache length. Second, preempting an LLM request does not free its working set; its entire KV cache must remain resident in limited GPU VRAM (or incur prohibitive PCIe offload latency) until the final token is emitted. Third, the cost of a single prefill token differs substantially from the cost of a single decode token, raising the question of how virtual runtime and virtual deadlines should weight prefill chunks relative to decode steps.\n\nTask: Provide a thorough systems design critique addressing these translation challenges. Compare raw-token accounting (prefill_token_cost = 1.0) against amortized prefill accounting (prefill_token_cost = 0.25) and wall-time-based virtual runtime accounting in CFS and EEVDF. Explain the advantages and failure modes of each accounting unit—for instance, how raw-token accounting can cause a long-prompt request to accumulate massive virtual runtime during prefill and suffer delayed first-token latency, whereas wall-time accounting introduces run-to-run nondeterminism if thermal throttling slows later steps. Next, analyze how EEVDF's slice parameter q_i maps naturally onto interactive versus batch LLM service classes (e.g., short slices for interactive chat prompts needing low TTFT, longer slices for background summarization). Finally, describe concrete unit tests and mathematical invariants that verify a request-level EEVDF implementation is free from eligibility deadlocks, starvation, and lag drift."
+    },
+    {
+      "id": "long_03",
+      "bucket": "long",
+      "category": "hardware",
+      "text": "Context: Accurate GPU energy and thermal characterization requires careful telemetry engineering because instantaneous board power measurements from NVML fluctuate rapidly across microsecond kernel bursts while NVML polling typically runs in user space at 10 Hz to 50 Hz. On desktop GeForce GPUs such as the RTX 4070, driver-reported power readings represent a short-window moving average from onboard current-sense shunts, and availability of secondary counters—such as cumulative energy in millijoules (nvmlDeviceGetTotalEnergyConsumption), clock throttle reason bitmasks (nvmlDeviceGetCurrentClocksThrottleReasons), and enforced power-limit controls—can vary across driver versions, hardware generations, and user privilege levels. Furthermore, host-side energy (Intel/AMD RAPL via /sys/class/powercap) and CPU frequency governors may not be readable or writable on shared university Linux workstations accessed via standard SSH accounts.\n\nTask: Design a rigorous telemetry, calibration, and validation strategy for this GPU scheduling benchmark. First, detail the three-phase calibration procedure (idle steady-state, synthetic compute-bound BF16 GEMM stress, and synthetic memory-bound streaming triad stress) and explain what physical bounds each phase establishes for interpreting real LLM inference traces. Second, derive the numerical relationship between trapezoidal integration of sampled power P(t_k) and hardware cumulative energy counters E(t_end) - E(t_0), explaining sources of discrepancy (such as boundary misalignment, sample jitter, and shunt averaging) and justifying a 5% cross-check warning threshold. Third, break down the NVML clock throttle reason bitmask—specifically distinguishing non-throttling idle states (GpuIdle) from active constraints (SwPowerCap, SwThermalSlowdown, HwThermalSlowdown, HwSlowdown)—and explain how sustained SM clock drops during a benchmark alter both makespan and total energy."
+    },
+    {
+      "id": "long_04",
+      "bucket": "long",
+      "category": "coding",
+      "text": "Context: In experimental systems research, reproducibility bugs frequently invalidate weeks of hardware measurements. Common pitfalls include silent non-determinism across runs, mutating shared request objects across policies, overwriting raw CSV logs during re-runs, mixing debugging runs from local or cloud hardware with final measurements from the target desktop GPU, and accidentally letting thermal carryover from an earlier policy bias the next policy in a fixed execution order. In our GPU scheduling project, every policy (FIFO, RR, CFS, EEVDF) must execute the exact same seeded workload under deterministic greedy decoding, log append-only raw telemetry, per-request latency records, step-level scheduling decisions, and a JSON manifest containing the git commit SHA, canonical SHA-256 hash of config.yaml, environment label (local, cloud, or final), hostname, GPU name, and starting temperature.\n\nTask: Specify a complete verification and experiment-control checklist covering both software correctness and experimental hygiene. First, explain how to structure unit and integration tests so that (a) single-request chunked prefill and step decode are verified bit-for-bit against model.generate(do_sample=False) across multiple chunk sizes and decode quanta on both Qwen2 and Qwen3 architectures, (b) multi-request interleaved execution across all four policies produces identical output SHA-256 digests for every request, proving zero cross-request KV-cache leakage, and (c) KV-cache memory ceilings fail cleanly with MemoryError without corrupting subsequent runs. Second, explain how seeded per-repetition policy order randomization eliminates systematic thermal drift bias across five or more repetitions, and describe how to structure an append-only raw storage schema so post-processing scripts can automatically verify cross-policy output parity and regenerate every table and figure from immutable raw logs."
+    },
+    {
+      "id": "long_05",
+      "bucket": "long",
+      "category": "ml",
+      "text": "Context: Modern open-weight decoder-only Transformers such as Qwen2.5-3B-Instruct and Qwen3-4B-Instruct-2507 share a common architectural backbone—RMSNorm pre-normalization, Rotary Position Embeddings (RoPE), SwiGLU feed-forward networks, and Grouped-Query Attention (GQA)—yet differ significantly in parameter count, hidden dimension, and KV-head ratio. Qwen2.5-3B-Instruct has 36 layers, hidden dimension 2048, 16 query heads, and only 2 KV heads (head dimension 128), yielding 36 KiB per token of BF16 KV cache and ~5.75 GiB of static weights. Qwen3-4B-Instruct-2507 also has 36 layers, but widens the hidden dimension to 2560, doubles query heads to 32, and quadruples KV heads to 8 (head dimension 128), yielding 144 KiB per token of BF16 KV cache and ~7.49 GiB of static weights.\n\nTask: Conduct a quantitative systems comparison of these two models on an RTX 4070 (12 GB VRAM, 504.2 GB/s GDDR6X, 36 MB L2 cache) as a function of active concurrency C in {1, 4, 8, 16, 24}. Compute the static weight footprint, live KV-cache footprint at 1024-token contexts, estimated minimum decode time per token assuming memory-bandwidth saturation, and the ratio of active KV-cache bytes to L2 cache capacity. Then explain why testing both models under the same scheduling policies strengthens the scientific conclusions of RQ1 through RQ4: specifically, how Qwen2.5-3B serves as an unconstrained baseline where VRAM pressure is low (~59% at C=16), whereas Qwen3-4B pushes total VRAM near 90% at C=16 and magnifies KV-cache traffic by 4x per token, testing whether memory pressure and L2 thrashing amplify power, thermal, or tail-latency divergence across FIFO, RR, CFS, and EEVDF."
+    },
+    {
+      "id": "long_06",
+      "bucket": "long",
+      "category": "gpu",
+      "text": "Context: As an optional extension (Milestone M7) to our PyTorch step-level inference engine, we plan to implement a custom CUDA C++ inference backend behind the exact same InferenceBackend interface so the scheduling policies, workload generator, NVML telemetry logger, and analysis scripts remain completely unchanged. Core candidate kernels include block-reduction RMSNorm with warp shuffles, tiled GEMM for compute-bound prefill projections, warp-per-row GEMV for memory-bandwidth-bound decode projections, and KV-cache attention for single-token decode. Comparing eager PyTorch execution against custom CUDA C++ kernels under identical scheduling policies provides a rare controlled experiment on how software stack overhead (Python dispatch latency, cuBLAS heuristic selection, and PyTorch caching allocator behaviour) shapes GPU power profiles and energy per token.\n\nTask: Outline an incremental engineering and validation roadmap for implementing and evaluating this optional CUDA C++ backend on an Ada Lovelace GPU (sm_89). First, describe the incremental kernel development workflow: starting from readable FP32 reference implementations validated element-by-element against PyTorch within a documented numerical tolerance (~1e-4), checking every CUDA runtime API call and kernel launch with a unified error-check macro, and using cudaEvent timing. Second, explain how to expose the C++ backend to the Python dispatcher cleanly (e.g., via pybind11 or ctypes) while keeping per-request KV caches isolated on device memory. Third, discuss which Nsight Systems (nsys) and Nsight Compute (ncu) metrics—such as achieved memory throughput, SM warp occupancy, kernel launch gaps, and L2 hit rate—best explain any observed differences in power draw, temperature, and J/token between the PyTorch backend and the custom CUDA C++ backend."
+    },
+    {
+      "id": "long_07",
+      "bucket": "long",
+      "category": "metrics",
+      "text": "Context: In a multi-factor systems benchmark spanning two models (baseline and stress), four scheduling policies (FIFO, RR, CFS, EEVDF), four workload profiles (homogeneous, mixed short/long, bursty, weighted), three concurrency levels (4, 8, 16), and five repetitions per configuration, disciplined statistical analysis and visual design are essential to avoid over-claiming noisy differences or cherry-picking favorable runs. Furthermore, latency distributions in serving systems are strongly right-skewed, meaning arithmetic averages can misrepresent user experience compared to p50, p95, and p99 quantiles, while fairness metrics must account for intentional weight heterogeneity in weighted workloads rather than penalizing a scheduler for granting higher throughput to higher-weight requests.\n\nTask: Design a rigorous statistical and visualization plan covering RQ1 through RQ4. First, explain how to compute per-configuration means, standard deviations, and 95% Student-t confidence intervals over repetitions, and why pairing each policy run with the FIFO run from the same repetition index increases statistical power while controlling for slow environmental drift. Second, define weighted Jain's fairness index (computed over throughput divided by request weight) alongside slowdown-based fairness (inverse normalized turnaround time) and explain what each reveals on homogeneous versus weighted workloads. Third, describe a cohesive set of six diagnostic and summary figures—power/temperature time series, total energy and J/token bar charts with 95% CIs, an energy vs. p95 latency Pareto scatter plot, throttling and SM-clock drop breakdowns, per-request latency CDFs, and a step-level scheduling Gantt timeline—and state the exact visual consistency rules (shared policy colors, zero-based baselines, clear units) that prevent misleading interpretations."
+    },
+    {
+      "id": "long_08",
+      "bucket": "long",
+      "category": "systems",
+      "text": "Context: Suppose initial pilot measurements on the RTX 4070 show that under the mixed short-and-long workload at concurrency 16, Round Robin, CFS, and EEVDF cut median Time to First Token (TTFT) by more than 50% compared to FIFO and improve p95 completion latency for short requests dramatically, yet total energy consumption in Joules differs by less than 2% across all four policies, with overlapping 95% confidence intervals. Meanwhile, power trace inspection reveals that FIFO exhibits long high-power plateaus during sequential prefills followed by lower-power decode valleys, whereas Round Robin exhibits more frequent short power oscillations and slightly higher peak VRAM utilization due to 16 simultaneously live KV caches.\n\nTask: Adopt a critical, devil's-advocate scientific perspective on this hypothetical pilot outcome. First, explain why a <2% energy difference is still a meaningful, publishable systems finding when paired with the latency and fairness curves (Pareto efficiency: large tail-latency and fairness gains at negligible energy cost). Second, list four follow-up sensitivity experiments that could falsify the 'energy invariance' conclusion—for example, sweeping decode quantum size down to 1 or 4 tokens to stress switching overhead and L2 cache locality, increasing context length on Qwen3-4B to approach the 12 GB VRAM boundary, testing under an explicit lower power cap (e.g. 130 W vs. 200 W) to trigger sustained SwPowerCap throttling, and comparing bursty idle-gap workloads where GPU P-state transitions occur between bursts. Third, explain what measurements would confirm or refute each mechanism."
+    }
+  ]
+}
