@@ -22,6 +22,11 @@ HEADLINE_METRICS = [
     "peak_temp_c",
     "final_temp_c",
     "any_throttle_s",
+    "throttle_fraction",
+    "sw_power_cap_s",
+    "sw_thermal_s",
+    "hw_thermal_s",
+    "hw_slowdown_s",
     "mean_sm_clock_mhz",
     "sm_clock_drop_mhz",
     "makespan_s",
@@ -143,14 +148,16 @@ def paired_comparison_vs_fifo(
                 mean_base = float(np.mean(xb))
                 pct_diff = ((mean_pol - mean_base) / abs(mean_base) * 100.0) if abs(mean_base) > 1e-12 else float("nan")
 
-                # Paired t-test (undefined when n < 2 or zero variance)
+                # Paired t-test (undefined when n < 2 or near-zero variance)
                 t_stat = float("nan")
                 p_ttest = float("nan")
                 if n_pairs >= 2:
+                    std_d = float(np.std(diffs, ddof=1))
+                    scale = max(1.0, float(np.mean(np.abs(diffs))))
                     if np.allclose(diffs, 0.0):
                         t_stat = 0.0
                         p_ttest = 1.0
-                    elif np.std(diffs, ddof=1) > 0:
+                    elif std_d > 1e-12 * scale:
                         res = scipy_stats.ttest_rel(xa, xb)
                         t_stat = float(res.statistic)
                         p_ttest = float(res.pvalue)

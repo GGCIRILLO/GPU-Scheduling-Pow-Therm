@@ -13,7 +13,7 @@ Living task tracker. Update it at the end of every work session.
 
 ## RESUME HERE
 
-- **Current milestone:** M0–M5 code implemented and verified on CPU (98 tests passing, end-to-end `harness.run` dry-run verified); next is M6 (analysis, statistics & plots) and SSH runs on RTX 4070
+- **Current milestone:** M0–M6 code complete and verified on CPU (102 tests passing, all 6 publication plots visually inspected); ready for SSH calibration & final RTX 4070 benchmark runs!
 - **Target GPU:** NVIDIA GeForce RTX 4070 (Desktop, 12 GB VRAM, `sm_89`, 504.2 GB/s, 36 MB L2, 200 W TDP) accessed via SSH (Prof. Cattaneo)
 - **Selected model pair (BF16, ungated, verified in `docs/models.md`):**
   - `baseline` (comfortable fit): `Qwen/Qwen2.5-3B-Instruct` (3.09B, ~5.75 GiB weights, 36 KiB/tok KV cache)
@@ -34,7 +34,7 @@ Living task tracker. Update it at the end of every work session.
 | M3  | Multi-request step execution & KV cache manager  | [x]    | CPU tests no, GPU yes   |
 | M4  | Request-level scheduling policies                | [x]    | no                      |
 | M5  | Workload generator and experiment harness        | [~]    | code done, final run    |
-| M6  | Analysis, statistics, and plotting               | [~]    | code no, final data yes |
+| M6  | Analysis, statistics, and plotting               | [~]    | code done, final data   |
 | M7  | Optional extension: custom CUDA C++ backend      | [ ]    | yes (time permitting)   |
 | M8  | Final RTX 4070 experiments, report, presentation | [ ]    | yes                     |
 
@@ -128,10 +128,10 @@ Core path: M0 → M6 → M8 (on RTX 4070). M7 (custom CUDA C++ backend behind `I
 
 ## M6 — Analysis
 
-- [ ] **T6.1 Loader** (`analysis/load.py`) — merges manifests, telemetry CSVs, request CSVs, and decision logs.
-- [ ] **T6.2 Metrics** (`analysis/metrics.py`) — energy (J, J/tok), power (mean/peak/std), thermal (peak/final temp, SM clock, throttle durations), performance (makespan, tok/s), latency (TTFT, p50/p95/p99, TPOT, normalized turnaround), Jain fairness index.
-- [ ] **T6.3 Statistics** (`analysis/stats.py`) — mean, std, 95% t-CI per configuration; paired t-test & Wilcoxon vs. FIFO.
-- [ ] **T6.4 Plots & CLI** (`analysis/plots.py`, `analysis/run.py`) — power & temp trajectories, energy bars with 95% CI, energy vs. p95 latency Pareto scatter, throttle breakdown, latency CDF & Jain fairness, scheduling Gantt timeline.
+- [x] **T6.1 Loader** (`analysis/load.py`) — merges manifests, telemetry CSVs, request CSVs, and decision logs.
+- [x] **T6.2 Metrics** (`analysis/metrics.py`) — energy (J, J/tok), power (mean/peak/std), thermal (peak/final temp, SM clock, throttle durations), performance (makespan, tok/s), latency (TTFT, p50/p95/p99, TPOT, normalized turnaround), Jain fairness index.
+- [x] **T6.3 Statistics** (`analysis/stats.py`) — mean, std, 95% t-CI per configuration; paired t-test & Wilcoxon vs. FIFO; cross-policy parity audit.
+- [x] **T6.4 Plots & CLI** (`analysis/style.py`, `analysis/plots.py`, `analysis/run.py`) — power & temp trajectories, energy bars with 95% CI, energy vs. p95 latency Pareto scatter, throttle breakdown & SM clocks, latency CDF & Jain fairness, scheduling Gantt timeline.
 - [ ] **T6.5 Final interpretation & threats to validity** — populated after RTX 4070 `env: final` runs complete.
 
 ---

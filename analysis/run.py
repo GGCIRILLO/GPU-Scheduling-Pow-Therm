@@ -1,0 +1,235 @@
+#!/usr/bin/env python3
+"""One-command analysis & figure regeneration CLI (M6 / T6.4, T8.3).
+
+Loads raw experiment outputs from ``--raw-dir``, verifies cross-policy output
+parity, writes aggregated CSVs and a Markdown summary report to
+``--summary-dir``, and regenerates all RQ1–RQ4 figures in ``--figures-dir``.
+
+Usage::
+
+    python -m analysis.run --raw-dir results/raw --figures-dir results/figures
+    python -m analysis.run --raw-dir results/raw --env final --model baseline
+"""
+from __future__ import annotations
+
+import argparse
+import math
+import sys
+from pathlib import Path
+from typing import Any
+
+import pandas as pd
+
+_REPO_ROOT = Path(__file__).resolve().parent.parent
+if str(_REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(_REPO_ROOT))
+
+from analysis.load import RunBundle, load_raw_directory
+from analysis.metrics import build_metrics_table
+from analysis.plots import (
+    plot_energy_comparison,
+    plot_energy_latency_pareto,
+    plot_latency_cdf_and_fairness,
+    plot_power_temp_trajectories,
+    plot_scheduling_gantt,
+    plot_throttling_and_clocks,
+)
+from analysis.stats import (
+    aggregate_by_config,
+    paired_comparison_vs_fifo,
+    verify_cross_policy_parity,
+)
+from analysis.style import ordered_policies, policy_label
+
+
+def _fmt_ci(mean: float, half: float, fmt: str = ".2f") -> str:
+    if mean is None or math.isnan(float(mean)):
+        return "N/A"
+    if half is None or math.isnan(float(half)):
+        return f"{mean:{fmt}}"
+    return f"{mean:{fmt}} ± {half:{fmt}}"
+
+
+def write_markdown_summary(
+    agg_df: pd.DataFrame,
+    paired_df: pd.DataFrame,
+    parity_df: pd.DataFrame,
+    out_path: Path,
+) -> Path:
+    """Write a human-readable Markdown summary table across all analyzed configurations."""
+    lines = [
+        "# Experiment Analysis Summary",
+        "",
+        f"- **Configurations aggregated:** {len(agg_df)}",
+        f"- **Cross-policy parity cells verified:** {len(parity_df)} "
+        f"(all ok: `{bool(parity_df['parity_ok'].all()) if not parity_df.empty else True}`)",
+        "",
+    ]
+
+    if not agg_df.empty:
+        cfg_cols = ["env", "model_profile", "workload_profile", "concurrency"]
+        for cfg_keys, grp in agg_df.groupby(cfg_cols, sort=True):
+            env, model, wl, conc = cfg_keys
+            lines += [
+                f"## `{model}` | `{wl}` | concurrency={conc} (`env={env}`)",
+                "",
+                "| Policy | n | Energy (J) | J/tok | Mean P (W) | Peak T (°C) | Throttle (s) | Makespan (s) | TTFT p95 (s) | Lat p95 (s) | Jain (TP) |",
+                "| :--- | -: | -: | -: | -: | -: | -: | -: | -: | -: | -: |",
+            ]
+            row_map = {r["policy"]: r for _, r in grp.iterrows()}
+            for pol in ordered_policies(row_map.keys()):
+                r = row_map[pol]
+                lines.append(
+                    f"| {policy_label(pol)} "
+                    f"| {int(r['n_runs'])} "
+                    f"| {_fmt_ci(r.get('total_energy_j_mean'), r.get('total_energy_j_ci95_half'), '.1f')} "
+                    f"| {_fmt_ci(r.get('energy_per_gen_token_j_mean'), r.get('energy_per_gen_token_j_ci95_half'), '.3f')} "
+                    f"| {_fmt_ci(r.get('mean_power_w_mean'), r.get('mean_power_w_ci95_half'), '.1f')} "
+                    f"| {_fmt_ci(r.get('peak_temp_c_mean'), r.get('peak_temp_c_ci95_half'), '.1f')} "
+                    f"| {_fmt_ci(r.get('any_throttle_s_mean'), r.get('any_throttle_s_ci95_half'), '.2f')} "
+                    f"| {_fmt_ci(r.get('makespan_s_mean'), r.get('makespan_s_ci95_half'), '.3f')} "
+                    f"| {_fmt_ci(r.get('ttft_p95_s_mean'), r.get('ttft_p95_s_ci95_half'), '.3f')} "
+                    f"| {_fmt_ci(r.get('latency_p95_s_mean'), r.get('latency_p95_s_ci95_half'), '.3f')} "
+                    f"| {_fmt_ci(r.get('jain_throughput_mean'), r.get('jain_throughput_ci95_half'), '.3f')} |"
+                )
+            lines.append("")
+
+    if not paired_df.empty:
+        lines += ["## Paired Comparisons vs. FIFO (Key Metrics)", ""]
+        key_metrics = {"total_energy_j", "makespan_s", "ttft_p95_s", "latency_p95_s", "jain_throughput"}
+        sub = paired_df[paired_df["metric"].isin(key_metrics)]
+        if not sub.empty:
+            lines += [
+                "| Model | Workload | C | Policy | Metric | % vs FIFO | Paired t p-val | Wilcoxon p-val |",
+                "| :--- | :--- | -: | :--- | :--- | -: | -: | -: |",
+            ]
+            for _, r in sub.iterrows():
+                pct = f"{r['pct_change_vs_baseline']:+.2f}%" if pd.notna(r["pct_change_vs_baseline"]) else "N/A"
+                pt = f"{r['p_ttest']:.4f}" if pd.notna(r["p_ttest"]) else "N/A"
+                pw = f"{r['p_wilcoxon']:.4f}" if pd.notna(r["p_wilcoxon"]) else "N/A"
+                lines.append(
+                    f"| {r['model_profile']} | {r['workload_profile']} | {int(r['concurrency'])} "
+                    f"| {policy_label(str(r['policy']))} | `{r['metric']}` | {pct} | {pt} | {pw} |"
+                )
+            lines.append("")
+
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    out_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return out_path
+
+
+def run_analysis(
+    raw_dir: str | Path = _REPO_ROOT / "results" / "raw",
+    figures_dir: str | Path = _REPO_ROOT / "results" / "figures",
+    summary_dir: str | Path | None = None,
+    env: str | None = None,
+    model_profile: str | None = None,
+    workload_profile: str | None = None,
+    concurrency: int | None = None,
+) -> dict[str, Any]:
+    """Run full M6 analysis pipeline and regenerate tables & figures."""
+    raw_path = Path(raw_dir)
+    fig_path = Path(figures_dir)
+    sum_path = Path(summary_dir) if summary_dir is not None else (fig_path.parent / "summary")
+    fig_path.mkdir(parents=True, exist_ok=True)
+    sum_path.mkdir(parents=True, exist_ok=True)
+
+    bundles = load_raw_directory(
+        raw_path,
+        env=env,
+        model_profile=model_profile,
+        workload_profile=workload_profile,
+        concurrency=concurrency,
+    )
+    if not bundles:
+        print(f"No matching runs found in {raw_path}.")
+        return {"n_runs": 0, "figures": []}
+
+    metrics_df = build_metrics_table(bundles)
+    agg_df = aggregate_by_config(metrics_df)
+    paired_df = paired_comparison_vs_fifo(metrics_df)
+    parity_df = verify_cross_policy_parity(bundles)
+
+    metrics_df.to_csv(sum_path / "per_run_metrics.csv", index=False)
+    agg_df.to_csv(sum_path / "summary_by_config.csv", index=False)
+    paired_df.to_csv(sum_path / "paired_vs_fifo.csv", index=False)
+    parity_df.to_csv(sum_path / "parity_audit.csv", index=False)
+    md_path = write_markdown_summary(agg_df, paired_df, parity_df, sum_path / "analysis_summary.md")
+
+    # Generate all 6 figures per (env, model_profile, workload_profile, concurrency) slice
+    generated_figs: list[str] = []
+    by_slice: dict[tuple[str, str, str, int], list[RunBundle]] = {}
+    for b in bundles:
+        by_slice.setdefault((b.env, b.model_profile, b.workload_profile, b.concurrency), []).append(b)
+
+    for (s_env, s_model, s_wl, s_conc), slice_bundles in sorted(by_slice.items()):
+        tag = f"{s_env}_{s_model}_{s_wl}_c{s_conc}"
+        title_suffix = f"{s_model} | {s_wl} (C={s_conc}, {s_env})"
+        sub_agg = agg_df[
+            (agg_df["env"] == s_env)
+            & (agg_df["model_profile"] == s_model)
+            & (agg_df["workload_profile"] == s_wl)
+            & (agg_df["concurrency"] == s_conc)
+        ]
+
+        fig_calls = [
+            plot_power_temp_trajectories(
+                slice_bundles, fig_path / f"{tag}_power_temp.png", title_suffix=title_suffix
+            ),
+            plot_energy_comparison(
+                sub_agg, fig_path / f"{tag}_energy_bars.png", title_suffix=title_suffix
+            ),
+            plot_energy_latency_pareto(
+                sub_agg, fig_path / f"{tag}_energy_latency_pareto.png", title_suffix=title_suffix
+            ),
+            plot_throttling_and_clocks(
+                slice_bundles, sub_agg, fig_path / f"{tag}_throttling_clocks.png", title_suffix=title_suffix
+            ),
+            plot_latency_cdf_and_fairness(
+                slice_bundles, sub_agg, fig_path / f"{tag}_latency_fairness.png", title_suffix=title_suffix
+            ),
+            plot_scheduling_gantt(
+                slice_bundles, fig_path / f"{tag}_scheduling_gantt.png", title_suffix=title_suffix
+            ),
+        ]
+        for p in fig_calls:
+            if p is not None:
+                generated_figs.append(str(p))
+
+    print(
+        f"Analyzed {len(bundles)} runs across {len(by_slice)} configuration slice(s). "
+        f"Generated {len(generated_figs)} figure(s) in {fig_path}; summary in {md_path}."
+    )
+    return {
+        "n_runs": len(bundles),
+        "n_slices": len(by_slice),
+        "parity_all_ok": bool(parity_df["parity_ok"].all()) if not parity_df.empty else True,
+        "summary_md": str(md_path),
+        "figures": generated_figs,
+    }
+
+
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(description="Analyze raw GPU scheduling runs and generate figures (M6)")
+    parser.add_argument("--raw-dir", default=str(_REPO_ROOT / "results" / "raw"))
+    parser.add_argument("--figures-dir", default=str(_REPO_ROOT / "results" / "figures"))
+    parser.add_argument("--summary-dir", default=None)
+    parser.add_argument("--env", default=None, choices=["local", "cloud", "final"])
+    parser.add_argument("--model", default=None, help="Filter by model_profile")
+    parser.add_argument("--workload", default=None, help="Filter by workload_profile")
+    parser.add_argument("--concurrency", type=int, default=None, help="Filter by concurrency")
+    args = parser.parse_args(argv)
+
+    run_analysis(
+        raw_dir=args.raw_dir,
+        figures_dir=args.figures_dir,
+        summary_dir=args.summary_dir,
+        env=args.env,
+        model_profile=args.model,
+        workload_profile=args.workload,
+        concurrency=args.concurrency,
+    )
+
+
+if __name__ == "__main__":
+    main()
