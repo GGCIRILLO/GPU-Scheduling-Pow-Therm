@@ -1,0 +1,72 @@
+{
+  "schema_version": "1.0",
+  "campaign_id": "20261214T134829Z_baseline_fd0a28",
+  "env": "local",
+  "model_profile": "baseline",
+  "policies": [
+    "fifo",
+    "rr",
+    "cfs",
+    "eevdf"
+  ],
+  "workloads": [
+    "mixed_short_long"
+  ],
+  "concurrencies": [
+    4,
+    8
+  ],
+  "repetitions": 1,
+  "num_requests": 16,
+  "seed": 42,
+  "n_runs": 8,
+  "parity_all_ok": true,
+  "parity_checks": [
+    {
+      "repetition": 0,
+      "workload_profile": "mixed_short_long",
+      "concurrency": 4,
+      "policy_order": [
+        "cfs",
+        "eevdf",
+        "fifo",
+        "rr"
+      ],
+      "parity_ok": true,
+      "hashes": {
+        "cfs": "bd6491cc6a9d24af",
+        "eevdf": "bd6491cc6a9d24af",
+        "fifo": "bd6491cc6a9d24af",
+        "rr": "bd6491cc6a9d24af"
+      }
+    },
+    {
+      "repetition": 0,
+      "workload_profile": "mixed_short_long",
+      "concurrency": 8,
+      "policy_order": [
+        "cfs",
+        "fifo",
+        "eevdf",
+        "rr"
+      ],
+      "parity_ok": true,
+      "hashes": {
+        "cfs": "bd6491cc6a9d24af",
+        "fifo": "bd6491cc6a9d24af",
+        "eevdf": "bd6491cc6a9d24af",
+        "rr": "bd6491cc6a9d24af"
+      }
+    }
+  ],
+  "manifest_files": [
+    "manifest_20261214T133707Z_baseline_mixed_short_long_c4_r0_cfs_200471.json",
+    "manifest_20261214T133827Z_baseline_mixed_short_long_c4_r0_eevdf_a4d88f.json",
+    "manifest_20261214T133957Z_baseline_mixed_short_long_c4_r0_fifo_945979.json",
+    "manifest_20261214T134129Z_baseline_mixed_short_long_c4_r0_rr_acef98.json",
+    "manifest_20261214T134301Z_baseline_mixed_short_long_c8_r0_cfs_ef0986.json",
+    "manifest_20261214T134434Z_baseline_mixed_short_long_c8_r0_fifo_d7c307.json",
+    "manifest_20261214T134605Z_baseline_mixed_short_long_c8_r0_eevdf_492e94.json",
+    "manifest_20261214T134738Z_baseline_mixed_short_long_c8_r0_rr_8c9fe8.json"
+  ]
+}
