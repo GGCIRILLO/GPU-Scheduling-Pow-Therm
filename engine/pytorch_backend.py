@@ -28,6 +28,20 @@ from engine.kv_cache import KVCacheManager, estimate_kv_bytes_per_token, kv_cach
 from engine.request import InferenceRequest, RequestState
 
 
+def _transformers_supports_dtype_kwarg() -> bool:
+    """Return True when ``from_pretrained`` accepts the ``dtype`` kwarg.
+
+    transformers >= 4.56 renamed ``torch_dtype`` to ``dtype``. The Auto-class
+    ``from_pretrained`` signature hides both names behind ``**kwargs``, so
+    dispatch on the installed version instead of introspecting the signature.
+    """
+    from packaging.version import Version
+
+    import transformers
+
+    return Version(transformers.__version__) >= Version("4.56")
+
+
 _DTYPE_MAP: dict[str, torch.dtype] = {
     "bfloat16": torch.bfloat16,
     "bf16": torch.bfloat16,
@@ -213,9 +227,10 @@ class PyTorchStepBackend(InferenceBackend):
         if attn_impl:
             load_kwargs["attn_implementation"] = attn_impl
 
-        # transformers 5.x prefers dtype=, 4.x accepts torch_dtype=
-        sig = inspect.signature(AutoModelForCausalLM.from_pretrained)
-        if "dtype" in sig.parameters:
+        # transformers >= 4.56 renamed torch_dtype -> dtype; older 4.x only
+        # accepts torch_dtype. The Auto-class signature exposes neither (it
+        # ends in **kwargs), so dispatch on the installed version.
+        if _transformers_supports_dtype_kwarg():
             load_kwargs["dtype"] = self._dtype
         else:
             load_kwargs["torch_dtype"] = self._dtype
@@ -335,7 +350,12 @@ class PyTorchStepBackend(InferenceBackend):
         with torch.inference_mode():
             outputs = self.model(**kwargs)
 
-        updated_cache = getattr(outputs, "past_key_values", None)
+        # transformers 5.x renamed the ModelOutput field to ``cache``; reading
+        # ``past_key_values`` there emits a deprecation warning, so prefer the
+        # modern attribute and fall back for transformers 4.x.
+        updated_cache = getattr(outputs, "cache", None)
+        if updated_cache is None:
+            updated_cache = getattr(outputs, "past_key_values", None)
         if updated_cache is None:
             updated_cache = kv_cache
         return outputs.logits, updated_cache
