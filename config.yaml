@@ -130,7 +130,7 @@ calibration:
 telemetry:
   sampling_rate_hz: 10.0          # Background NVML polling rate (~10 Hz)
   device_id: 0                    # GPU device index
-  cooldown_target_temp_c: 45.0    # Target starting temperature before each run
+  cooldown_target_temp_c: 56.0    # Target starting temperature before each run
   cooldown_stable_s: 5.0          # Seconds temperature must remain <= target
   cooldown_timeout_s: 300.0       # Hard timeout for cooldown
   log_throttle_reasons: true

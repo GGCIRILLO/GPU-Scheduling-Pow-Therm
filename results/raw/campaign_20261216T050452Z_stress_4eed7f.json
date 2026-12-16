@@ -1,0 +1,690 @@
+{
+  "schema_version": "1.0",
+  "campaign_id": "20261216T050452Z_stress_4eed7f",
+  "env": "final",
+  "model_profile": "stress",
+  "policies": [
+    "fifo",
+    "rr",
+    "cfs",
+    "eevdf"
+  ],
+  "workloads": [
+    "vram_stress",
+    "mixed_short_long"
+  ],
+  "concurrencies": [
+    4,
+    8,
+    16
+  ],
+  "repetitions": 5,
+  "num_requests": 32,
+  "seed": 42,
+  "n_runs": 120,
+  "parity_all_ok": true,
+  "parity_checks": [
+    {
+      "repetition": 0,
+      "workload_profile": "vram_stress",
+      "concurrency": 4,
+      "policy_order": [
+        "cfs",
+        "fifo",
+        "eevdf",
+        "rr"
+      ],
+      "parity_ok": true,
+      "hashes": {
+        "cfs": "e7f5ba551866aa3e",
+        "fifo": "e7f5ba551866aa3e",
+        "eevdf": "e7f5ba551866aa3e",
+        "rr": "e7f5ba551866aa3e"
+      }
+    },
+    {
+      "repetition": 0,
+      "workload_profile": "vram_stress",
+      "concurrency": 8,
+      "policy_order": [
+        "eevdf",
+        "cfs",
+        "rr",
+        "fifo"
+      ],
+      "parity_ok": true,
+      "hashes": {
+        "eevdf": "e7f5ba551866aa3e",
+        "cfs": "e7f5ba551866aa3e",
+        "rr": "e7f5ba551866aa3e",
+        "fifo": "e7f5ba551866aa3e"
+      }
+    },
+    {
+      "repetition": 0,
+      "workload_profile": "vram_stress",
+      "concurrency": 16,
+      "policy_order": [
+        "rr",
+        "cfs",
+        "fifo",
+        "eevdf"
+      ],
+      "parity_ok": true,
+      "hashes": {
+        "rr": "e7f5ba551866aa3e",
+        "cfs": "e7f5ba551866aa3e",
+        "fifo": "e7f5ba551866aa3e",
+        "eevdf": "e7f5ba551866aa3e"
+      }
+    },
+    {
+      "repetition": 0,
+      "workload_profile": "mixed_short_long",
+      "concurrency": 4,
+      "policy_order": [
+        "cfs",
+        "eevdf",
+        "fifo",
+        "rr"
+      ],
+      "parity_ok": true,
+      "hashes": {
+        "cfs": "9a4922e1eecca1f2",
+        "eevdf": "9a4922e1eecca1f2",
+        "fifo": "9a4922e1eecca1f2",
+        "rr": "9a4922e1eecca1f2"
+      }
+    },
+    {
+      "repetition": 0,
+      "workload_profile": "mixed_short_long",
+      "concurrency": 8,
+      "policy_order": [
+        "cfs",
+        "fifo",
+        "eevdf",
+        "rr"
+      ],
+      "parity_ok": true,
+      "hashes": {
+        "cfs": "9a4922e1eecca1f2",
+        "fifo": "9a4922e1eecca1f2",
+        "eevdf": "9a4922e1eecca1f2",
+        "rr": "9a4922e1eecca1f2"
+      }
+    },
+    {
+      "repetition": 0,
+      "workload_profile": "mixed_short_long",
+      "concurrency": 16,
+      "policy_order": [
+        "cfs",
+        "rr",
+        "fifo",
+        "eevdf"
+      ],
+      "parity_ok": true,
+      "hashes": {
+        "cfs": "9a4922e1eecca1f2",
+        "rr": "9a4922e1eecca1f2",
+        "fifo": "9a4922e1eecca1f2",
+        "eevdf": "9a4922e1eecca1f2"
+      }
+    },
+    {
+      "repetition": 1,
+      "workload_profile": "vram_stress",
+      "concurrency": 4,
+      "policy_order": [
+        "cfs",
+        "rr",
+        "fifo",
+        "eevdf"
+      ],
+      "parity_ok": true,
+      "hashes": {
+        "cfs": "e7f5ba551866aa3e",
+        "rr": "e7f5ba551866aa3e",
+        "fifo": "e7f5ba551866aa3e",
+        "eevdf": "e7f5ba551866aa3e"
+      }
+    },
+    {
+      "repetition": 1,
+      "workload_profile": "vram_stress",
+      "concurrency": 8,
+      "policy_order": [
+        "cfs",
+        "eevdf",
+        "rr",
+        "fifo"
+      ],
+      "parity_ok": true,
+      "hashes": {
+        "cfs": "e7f5ba551866aa3e",
+        "eevdf": "e7f5ba551866aa3e",
+        "rr": "e7f5ba551866aa3e",
+        "fifo": "e7f5ba551866aa3e"
+      }
+    },
+    {
+      "repetition": 1,
+      "workload_profile": "vram_stress",
+      "concurrency": 16,
+      "policy_order": [
+        "rr",
+        "cfs",
+        "eevdf",
+        "fifo"
+      ],
+      "parity_ok": true,
+      "hashes": {
+        "rr": "e7f5ba551866aa3e",
+        "cfs": "e7f5ba551866aa3e",
+        "eevdf": "e7f5ba551866aa3e",
+        "fifo": "e7f5ba551866aa3e"
+      }
+    },
+    {
+      "repetition": 1,
+      "workload_profile": "mixed_short_long",
+      "concurrency": 4,
+      "policy_order": [
+        "rr",
+        "cfs",
+        "fifo",
+        "eevdf"
+      ],
+      "parity_ok": true,
+      "hashes": {
+        "rr": "9a4922e1eecca1f2",
+        "cfs": "9a4922e1eecca1f2",
+        "fifo": "9a4922e1eecca1f2",
+        "eevdf": "9a4922e1eecca1f2"
+      }
+    },
+    {
+      "repetition": 1,
+      "workload_profile": "mixed_short_long",
+      "concurrency": 8,
+      "policy_order": [
+        "eevdf",
+        "cfs",
+        "fifo",
+        "rr"
+      ],
+      "parity_ok": true,
+      "hashes": {
+        "eevdf": "9a4922e1eecca1f2",
+        "cfs": "9a4922e1eecca1f2",
+        "fifo": "9a4922e1eecca1f2",
+        "rr": "9a4922e1eecca1f2"
+      }
+    },
+    {
+      "repetition": 1,
+      "workload_profile": "mixed_short_long",
+      "concurrency": 16,
+      "policy_order": [
+        "fifo",
+        "cfs",
+        "rr",
+        "eevdf"
+      ],
+      "parity_ok": true,
+      "hashes": {
+        "fifo": "9a4922e1eecca1f2",
+        "cfs": "9a4922e1eecca1f2",
+        "rr": "9a4922e1eecca1f2",
+        "eevdf": "9a4922e1eecca1f2"
+      }
+    },
+    {
+      "repetition": 2,
+      "workload_profile": "vram_stress",
+      "concurrency": 4,
+      "policy_order": [
+        "eevdf",
+        "fifo",
+        "rr",
+        "cfs"
+      ],
+      "parity_ok": true,
+      "hashes": {
+        "eevdf": "e7f5ba551866aa3e",
+        "fifo": "e7f5ba551866aa3e",
+        "rr": "e7f5ba551866aa3e",
+        "cfs": "e7f5ba551866aa3e"
+      }
+    },
+    {
+      "repetition": 2,
+      "workload_profile": "vram_stress",
+      "concurrency": 8,
+      "policy_order": [
+        "fifo",
+        "rr",
+        "cfs",
+        "eevdf"
+      ],
+      "parity_ok": true,
+      "hashes": {
+        "fifo": "e7f5ba551866aa3e",
+        "rr": "e7f5ba551866aa3e",
+        "cfs": "e7f5ba551866aa3e",
+        "eevdf": "e7f5ba551866aa3e"
+      }
+    },
+    {
+      "repetition": 2,
+      "workload_profile": "vram_stress",
+      "concurrency": 16,
+      "policy_order": [
+        "eevdf",
+        "cfs",
+        "fifo",
+        "rr"
+      ],
+      "parity_ok": true,
+      "hashes": {
+        "eevdf": "e7f5ba551866aa3e",
+        "cfs": "e7f5ba551866aa3e",
+        "fifo": "e7f5ba551866aa3e",
+        "rr": "e7f5ba551866aa3e"
+      }
+    },
+    {
+      "repetition": 2,
+      "workload_profile": "mixed_short_long",
+      "concurrency": 4,
+      "policy_order": [
+        "rr",
+        "fifo",
+        "cfs",
+        "eevdf"
+      ],
+      "parity_ok": true,
+      "hashes": {
+        "rr": "9a4922e1eecca1f2",
+        "fifo": "9a4922e1eecca1f2",
+        "cfs": "9a4922e1eecca1f2",
+        "eevdf": "9a4922e1eecca1f2"
+      }
+    },
+    {
+      "repetition": 2,
+      "workload_profile": "mixed_short_long",
+      "concurrency": 8,
+      "policy_order": [
+        "fifo",
+        "cfs",
+        "rr",
+        "eevdf"
+      ],
+      "parity_ok": true,
+      "hashes": {
+        "fifo": "9a4922e1eecca1f2",
+        "cfs": "9a4922e1eecca1f2",
+        "rr": "9a4922e1eecca1f2",
+        "eevdf": "9a4922e1eecca1f2"
+      }
+    },
+    {
+      "repetition": 2,
+      "workload_profile": "mixed_short_long",
+      "concurrency": 16,
+      "policy_order": [
+        "cfs",
+        "rr",
+        "fifo",
+        "eevdf"
+      ],
+      "parity_ok": true,
+      "hashes": {
+        "cfs": "9a4922e1eecca1f2",
+        "rr": "9a4922e1eecca1f2",
+        "fifo": "9a4922e1eecca1f2",
+        "eevdf": "9a4922e1eecca1f2"
+      }
+    },
+    {
+      "repetition": 3,
+      "workload_profile": "vram_stress",
+      "concurrency": 4,
+      "policy_order": [
+        "eevdf",
+        "cfs",
+        "rr",
+        "fifo"
+      ],
+      "parity_ok": true,
+      "hashes": {
+        "eevdf": "e7f5ba551866aa3e",
+        "cfs": "e7f5ba551866aa3e",
+        "rr": "e7f5ba551866aa3e",
+        "fifo": "e7f5ba551866aa3e"
+      }
+    },
+    {
+      "repetition": 3,
+      "workload_profile": "vram_stress",
+      "concurrency": 8,
+      "policy_order": [
+        "cfs",
+        "eevdf",
+        "fifo",
+        "rr"
+      ],
+      "parity_ok": true,
+      "hashes": {
+        "cfs": "e7f5ba551866aa3e",
+        "eevdf": "e7f5ba551866aa3e",
+        "fifo": "e7f5ba551866aa3e",
+        "rr": "e7f5ba551866aa3e"
+      }
+    },
+    {
+      "repetition": 3,
+      "workload_profile": "vram_stress",
+      "concurrency": 16,
+      "policy_order": [
+        "rr",
+        "eevdf",
+        "fifo",
+        "cfs"
+      ],
+      "parity_ok": true,
+      "hashes": {
+        "rr": "e7f5ba551866aa3e",
+        "eevdf": "e7f5ba551866aa3e",
+        "fifo": "e7f5ba551866aa3e",
+        "cfs": "e7f5ba551866aa3e"
+      }
+    },
+    {
+      "repetition": 3,
+      "workload_profile": "mixed_short_long",
+      "concurrency": 4,
+      "policy_order": [
+        "rr",
+        "cfs",
+        "fifo",
+        "eevdf"
+      ],
+      "parity_ok": true,
+      "hashes": {
+        "rr": "9a4922e1eecca1f2",
+        "cfs": "9a4922e1eecca1f2",
+        "fifo": "9a4922e1eecca1f2",
+        "eevdf": "9a4922e1eecca1f2"
+      }
+    },
+    {
+      "repetition": 3,
+      "workload_profile": "mixed_short_long",
+      "concurrency": 8,
+      "policy_order": [
+        "fifo",
+        "cfs",
+        "rr",
+        "eevdf"
+      ],
+      "parity_ok": true,
+      "hashes": {
+        "fifo": "9a4922e1eecca1f2",
+        "cfs": "9a4922e1eecca1f2",
+        "rr": "9a4922e1eecca1f2",
+        "eevdf": "9a4922e1eecca1f2"
+      }
+    },
+    {
+      "repetition": 3,
+      "workload_profile": "mixed_short_long",
+      "concurrency": 16,
+      "policy_order": [
+        "rr",
+        "cfs",
+        "fifo",
+        "eevdf"
+      ],
+      "parity_ok": true,
+      "hashes": {
+        "rr": "9a4922e1eecca1f2",
+        "cfs": "9a4922e1eecca1f2",
+        "fifo": "9a4922e1eecca1f2",
+        "eevdf": "9a4922e1eecca1f2"
+      }
+    },
+    {
+      "repetition": 4,
+      "workload_profile": "vram_stress",
+      "concurrency": 4,
+      "policy_order": [
+        "fifo",
+        "rr",
+        "cfs",
+        "eevdf"
+      ],
+      "parity_ok": true,
+      "hashes": {
+        "fifo": "e7f5ba551866aa3e",
+        "rr": "e7f5ba551866aa3e",
+        "cfs": "e7f5ba551866aa3e",
+        "eevdf": "e7f5ba551866aa3e"
+      }
+    },
+    {
+      "repetition": 4,
+      "workload_profile": "vram_stress",
+      "concurrency": 8,
+      "policy_order": [
+        "eevdf",
+        "cfs",
+        "fifo",
+        "rr"
+      ],
+      "parity_ok": true,
+      "hashes": {
+        "eevdf": "e7f5ba551866aa3e",
+        "cfs": "e7f5ba551866aa3e",
+        "fifo": "e7f5ba551866aa3e",
+        "rr": "e7f5ba551866aa3e"
+      }
+    },
+    {
+      "repetition": 4,
+      "workload_profile": "vram_stress",
+      "concurrency": 16,
+      "policy_order": [
+        "rr",
+        "fifo",
+        "eevdf",
+        "cfs"
+      ],
+      "parity_ok": true,
+      "hashes": {
+        "rr": "e7f5ba551866aa3e",
+        "fifo": "e7f5ba551866aa3e",
+        "eevdf": "e7f5ba551866aa3e",
+        "cfs": "e7f5ba551866aa3e"
+      }
+    },
+    {
+      "repetition": 4,
+      "workload_profile": "mixed_short_long",
+      "concurrency": 4,
+      "policy_order": [
+        "fifo",
+        "eevdf",
+        "cfs",
+        "rr"
+      ],
+      "parity_ok": true,
+      "hashes": {
+        "fifo": "9a4922e1eecca1f2",
+        "eevdf": "9a4922e1eecca1f2",
+        "cfs": "9a4922e1eecca1f2",
+        "rr": "9a4922e1eecca1f2"
+      }
+    },
+    {
+      "repetition": 4,
+      "workload_profile": "mixed_short_long",
+      "concurrency": 8,
+      "policy_order": [
+        "cfs",
+        "fifo",
+        "eevdf",
+        "rr"
+      ],
+      "parity_ok": true,
+      "hashes": {
+        "cfs": "9a4922e1eecca1f2",
+        "fifo": "9a4922e1eecca1f2",
+        "eevdf": "9a4922e1eecca1f2",
+        "rr": "9a4922e1eecca1f2"
+      }
+    },
+    {
+      "repetition": 4,
+      "workload_profile": "mixed_short_long",
+      "concurrency": 16,
+      "policy_order": [
+        "eevdf",
+        "rr",
+        "fifo",
+        "cfs"
+      ],
+      "parity_ok": true,
+      "hashes": {
+        "eevdf": "9a4922e1eecca1f2",
+        "rr": "9a4922e1eecca1f2",
+        "fifo": "9a4922e1eecca1f2",
+        "cfs": "9a4922e1eecca1f2"
+      }
+    }
+  ],
+  "manifest_files": [
+    "manifest_20261215T220327Z_stress_vram_stress_c4_r0_cfs_db70e3.json",
+    "manifest_20261215T220814Z_stress_vram_stress_c4_r0_fifo_ab6fe1.json",
+    "manifest_20261215T221302Z_stress_vram_stress_c4_r0_eevdf_a3373e.json",
+    "manifest_20261215T221750Z_stress_vram_stress_c4_r0_rr_e30833.json",
+    "manifest_20261215T222227Z_stress_vram_stress_c8_r0_eevdf_1f2817.json",
+    "manifest_20261215T222704Z_stress_vram_stress_c8_r0_cfs_c06335.json",
+    "manifest_20261215T223143Z_stress_vram_stress_c8_r0_rr_be9be2.json",
+    "manifest_20261215T223633Z_stress_vram_stress_c8_r0_fifo_9c9d6c.json",
+    "manifest_20261215T224121Z_stress_vram_stress_c16_r0_rr_0da601.json",
+    "manifest_20261215T224601Z_stress_vram_stress_c16_r0_cfs_586638.json",
+    "manifest_20261215T225038Z_stress_vram_stress_c16_r0_fifo_f8019b.json",
+    "manifest_20261215T225513Z_stress_vram_stress_c16_r0_eevdf_14f65b.json",
+    "manifest_20261215T225949Z_stress_mixed_short_long_c4_r0_cfs_ccaac8.json",
+    "manifest_20261215T230205Z_stress_mixed_short_long_c4_r0_eevdf_9d8131.json",
+    "manifest_20261215T230421Z_stress_mixed_short_long_c4_r0_fifo_9adf53.json",
+    "manifest_20261215T230636Z_stress_mixed_short_long_c4_r0_rr_095967.json",
+    "manifest_20261215T230851Z_stress_mixed_short_long_c8_r0_cfs_3bc292.json",
+    "manifest_20261215T231107Z_stress_mixed_short_long_c8_r0_fifo_d19ca7.json",
+    "manifest_20261215T231323Z_stress_mixed_short_long_c8_r0_eevdf_89d014.json",
+    "manifest_20261215T231539Z_stress_mixed_short_long_c8_r0_rr_b644a0.json",
+    "manifest_20261215T231756Z_stress_mixed_short_long_c16_r0_cfs_b197b8.json",
+    "manifest_20261215T232013Z_stress_mixed_short_long_c16_r0_rr_d79075.json",
+    "manifest_20261215T232230Z_stress_mixed_short_long_c16_r0_fifo_254b11.json",
+    "manifest_20261215T232446Z_stress_mixed_short_long_c16_r0_eevdf_b94b88.json",
+    "manifest_20261215T232709Z_stress_vram_stress_c4_r1_cfs_7e4757.json",
+    "manifest_20261215T233150Z_stress_vram_stress_c4_r1_rr_cc20cf.json",
+    "manifest_20261215T233632Z_stress_vram_stress_c4_r1_fifo_63b5c7.json",
+    "manifest_20261215T234112Z_stress_vram_stress_c4_r1_eevdf_fa9ec7.json",
+    "manifest_20261215T234553Z_stress_vram_stress_c8_r1_cfs_b06154.json",
+    "manifest_20261215T235033Z_stress_vram_stress_c8_r1_eevdf_e94a04.json",
+    "manifest_20261215T235513Z_stress_vram_stress_c8_r1_rr_007498.json",
+    "manifest_20261215T235954Z_stress_vram_stress_c8_r1_fifo_c937af.json",
+    "manifest_20261216T000433Z_stress_vram_stress_c16_r1_rr_130773.json",
+    "manifest_20261216T000910Z_stress_vram_stress_c16_r1_cfs_81d351.json",
+    "manifest_20261216T001346Z_stress_vram_stress_c16_r1_eevdf_03194a.json",
+    "manifest_20261216T001822Z_stress_vram_stress_c16_r1_fifo_aef857.json",
+    "manifest_20261216T002259Z_stress_mixed_short_long_c4_r1_rr_e6660a.json",
+    "manifest_20261216T002515Z_stress_mixed_short_long_c4_r1_cfs_935045.json",
+    "manifest_20261216T002731Z_stress_mixed_short_long_c4_r1_fifo_fc97ac.json",
+    "manifest_20261216T002946Z_stress_mixed_short_long_c4_r1_eevdf_0e255e.json",
+    "manifest_20261216T003202Z_stress_mixed_short_long_c8_r1_eevdf_66e0ad.json",
+    "manifest_20261216T003418Z_stress_mixed_short_long_c8_r1_cfs_9f7dfc.json",
+    "manifest_20261216T003635Z_stress_mixed_short_long_c8_r1_fifo_bf96b4.json",
+    "manifest_20261216T003853Z_stress_mixed_short_long_c8_r1_rr_48c7b5.json",
+    "manifest_20261216T004116Z_stress_mixed_short_long_c16_r1_fifo_34505c.json",
+    "manifest_20261216T004337Z_stress_mixed_short_long_c16_r1_cfs_bc9f5f.json",
+    "manifest_20261216T004600Z_stress_mixed_short_long_c16_r1_rr_f83214.json",
+    "manifest_20261216T004823Z_stress_mixed_short_long_c16_r1_eevdf_88f896.json",
+    "manifest_20261216T005045Z_stress_vram_stress_c4_r2_eevdf_89d274.json",
+    "manifest_20261216T005538Z_stress_vram_stress_c4_r2_fifo_42de67.json",
+    "manifest_20261216T010028Z_stress_vram_stress_c4_r2_rr_77f045.json",
+    "manifest_20261216T010521Z_stress_vram_stress_c4_r2_cfs_ca6076.json",
+    "manifest_20261216T011013Z_stress_vram_stress_c8_r2_fifo_8e0e40.json",
+    "manifest_20261216T011504Z_stress_vram_stress_c8_r2_rr_0c498f.json",
+    "manifest_20261216T011956Z_stress_vram_stress_c8_r2_cfs_93553b.json",
+    "manifest_20261216T012448Z_stress_vram_stress_c8_r2_eevdf_68cbbe.json",
+    "manifest_20261216T012940Z_stress_vram_stress_c16_r2_eevdf_799a31.json",
+    "manifest_20261216T013427Z_stress_vram_stress_c16_r2_cfs_ce2908.json",
+    "manifest_20261216T013905Z_stress_vram_stress_c16_r2_fifo_c31dc4.json",
+    "manifest_20261216T014341Z_stress_vram_stress_c16_r2_rr_4ecfbe.json",
+    "manifest_20261216T014818Z_stress_mixed_short_long_c4_r2_rr_ae33dd.json",
+    "manifest_20261216T015035Z_stress_mixed_short_long_c4_r2_fifo_0823be.json",
+    "manifest_20261216T015251Z_stress_mixed_short_long_c4_r2_cfs_c83bfb.json",
+    "manifest_20261216T015509Z_stress_mixed_short_long_c4_r2_eevdf_13c64b.json",
+    "manifest_20261216T015729Z_stress_mixed_short_long_c8_r2_fifo_69c032.json",
+    "manifest_20261216T015948Z_stress_mixed_short_long_c8_r2_cfs_ec6936.json",
+    "manifest_20261216T020207Z_stress_mixed_short_long_c8_r2_rr_6a15cc.json",
+    "manifest_20261216T020428Z_stress_mixed_short_long_c8_r2_eevdf_017f48.json",
+    "manifest_20261216T020648Z_stress_mixed_short_long_c16_r2_cfs_6d2f33.json",
+    "manifest_20261216T020908Z_stress_mixed_short_long_c16_r2_rr_d09e71.json",
+    "manifest_20261216T021129Z_stress_mixed_short_long_c16_r2_fifo_f3b62f.json",
+    "manifest_20261216T021350Z_stress_mixed_short_long_c16_r2_eevdf_73c44e.json",
+    "manifest_20261216T021610Z_stress_vram_stress_c4_r3_eevdf_f6b654.json",
+    "manifest_20261216T022057Z_stress_vram_stress_c4_r3_cfs_723f8a.json",
+    "manifest_20261216T022545Z_stress_vram_stress_c4_r3_rr_0bed51.json",
+    "manifest_20261216T023032Z_stress_vram_stress_c4_r3_fifo_d3bb91.json",
+    "manifest_20261216T023520Z_stress_vram_stress_c8_r3_cfs_742e45.json",
+    "manifest_20261216T024004Z_stress_vram_stress_c8_r3_eevdf_05e368.json",
+    "manifest_20261216T024445Z_stress_vram_stress_c8_r3_fifo_c8bcf4.json",
+    "manifest_20261216T024925Z_stress_vram_stress_c8_r3_rr_a927fb.json",
+    "manifest_20261216T025417Z_stress_vram_stress_c16_r3_rr_eb5dfd.json",
+    "manifest_20261216T025900Z_stress_vram_stress_c16_r3_eevdf_675c36.json",
+    "manifest_20261216T030337Z_stress_vram_stress_c16_r3_fifo_34d1a8.json",
+    "manifest_20261216T030814Z_stress_vram_stress_c16_r3_cfs_c9543a.json",
+    "manifest_20261216T031301Z_stress_mixed_short_long_c4_r3_rr_9f066f.json",
+    "manifest_20261216T031520Z_stress_mixed_short_long_c4_r3_cfs_edc0de.json",
+    "manifest_20261216T031739Z_stress_mixed_short_long_c4_r3_fifo_d92dfd.json",
+    "manifest_20261216T031957Z_stress_mixed_short_long_c4_r3_eevdf_a5bebd.json",
+    "manifest_20261216T032216Z_stress_mixed_short_long_c8_r3_fifo_bd7bca.json",
+    "manifest_20261216T032435Z_stress_mixed_short_long_c8_r3_cfs_8d7289.json",
+    "manifest_20261216T032655Z_stress_mixed_short_long_c8_r3_rr_203186.json",
+    "manifest_20261216T032915Z_stress_mixed_short_long_c8_r3_eevdf_44c108.json",
+    "manifest_20261216T033135Z_stress_mixed_short_long_c16_r3_rr_d1794e.json",
+    "manifest_20261216T033356Z_stress_mixed_short_long_c16_r3_cfs_91d40d.json",
+    "manifest_20261216T033616Z_stress_mixed_short_long_c16_r3_fifo_abe1ac.json",
+    "manifest_20261216T033833Z_stress_mixed_short_long_c16_r3_eevdf_53604a.json",
+    "manifest_20261216T034050Z_stress_vram_stress_c4_r4_fifo_b8bcbd.json",
+    "manifest_20261216T034528Z_stress_vram_stress_c4_r4_rr_ecc9ab.json",
+    "manifest_20261216T035009Z_stress_vram_stress_c4_r4_cfs_165906.json",
+    "manifest_20261216T035449Z_stress_vram_stress_c4_r4_eevdf_913c1e.json",
+    "manifest_20261216T035930Z_stress_vram_stress_c8_r4_eevdf_56e709.json",
+    "manifest_20261216T040421Z_stress_vram_stress_c8_r4_cfs_4493a5.json",
+    "manifest_20261216T040913Z_stress_vram_stress_c8_r4_fifo_ce4e60.json",
+    "manifest_20261216T041404Z_stress_vram_stress_c8_r4_rr_febaa8.json",
+    "manifest_20261216T041854Z_stress_vram_stress_c16_r4_rr_c9d85e.json",
+    "manifest_20261216T042333Z_stress_vram_stress_c16_r4_fifo_3091f4.json",
+    "manifest_20261216T042820Z_stress_vram_stress_c16_r4_eevdf_fe4dbc.json",
+    "manifest_20261216T043302Z_stress_vram_stress_c16_r4_cfs_f99235.json",
+    "manifest_20261216T043739Z_stress_mixed_short_long_c4_r4_fifo_071a03.json",
+    "manifest_20261216T043954Z_stress_mixed_short_long_c4_r4_eevdf_16be1b.json",
+    "manifest_20261216T044210Z_stress_mixed_short_long_c4_r4_cfs_42a5e5.json",
+    "manifest_20261216T044426Z_stress_mixed_short_long_c4_r4_rr_e37545.json",
+    "manifest_20261216T044643Z_stress_mixed_short_long_c8_r4_cfs_9635c0.json",
+    "manifest_20261216T044859Z_stress_mixed_short_long_c8_r4_fifo_a2f254.json",
+    "manifest_20261216T045115Z_stress_mixed_short_long_c8_r4_eevdf_723c26.json",
+    "manifest_20261216T045332Z_stress_mixed_short_long_c8_r4_rr_5dcfb5.json",
+    "manifest_20261216T045549Z_stress_mixed_short_long_c16_r4_eevdf_9c707e.json",
+    "manifest_20261216T045806Z_stress_mixed_short_long_c16_r4_rr_37a417.json",
+    "manifest_20261216T050025Z_stress_mixed_short_long_c16_r4_fifo_d17fae.json",
+    "manifest_20261216T050242Z_stress_mixed_short_long_c16_r4_cfs_d40f42.json"
+  ]
+}
