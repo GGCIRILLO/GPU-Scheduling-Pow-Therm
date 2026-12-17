@@ -1,0 +1,1021 @@
+{
+  "schema_version": "1.0",
+  "campaign_id": "20261217T070142Z_stress_8df6f6",
+  "env": "final",
+  "model_profile": "stress",
+  "policies": [
+    "fifo",
+    "rr",
+    "cfs",
+    "eevdf"
+  ],
+  "workloads": [
+    "homogeneous",
+    "bursty",
+    "weighted"
+  ],
+  "concurrencies": [
+    4,
+    8,
+    16
+  ],
+  "repetitions": 5,
+  "num_requests": 32,
+  "seed": 42,
+  "n_runs": 180,
+  "parity_all_ok": true,
+  "parity_checks": [
+    {
+      "repetition": 0,
+      "workload_profile": "homogeneous",
+      "concurrency": 4,
+      "policy_order": [
+        "eevdf",
+        "cfs",
+        "rr",
+        "fifo"
+      ],
+      "parity_ok": true,
+      "hashes": {
+        "eevdf": "bf35918353c3a971",
+        "cfs": "bf35918353c3a971",
+        "rr": "bf35918353c3a971",
+        "fifo": "bf35918353c3a971"
+      }
+    },
+    {
+      "repetition": 0,
+      "workload_profile": "homogeneous",
+      "concurrency": 8,
+      "policy_order": [
+        "cfs",
+        "rr",
+        "eevdf",
+        "fifo"
+      ],
+      "parity_ok": true,
+      "hashes": {
+        "cfs": "bf35918353c3a971",
+        "rr": "bf35918353c3a971",
+        "eevdf": "bf35918353c3a971",
+        "fifo": "bf35918353c3a971"
+      }
+    },
+    {
+      "repetition": 0,
+      "workload_profile": "homogeneous",
+      "concurrency": 16,
+      "policy_order": [
+        "rr",
+        "fifo",
+        "eevdf",
+        "cfs"
+      ],
+      "parity_ok": true,
+      "hashes": {
+        "rr": "bf35918353c3a971",
+        "fifo": "bf35918353c3a971",
+        "eevdf": "bf35918353c3a971",
+        "cfs": "bf35918353c3a971"
+      }
+    },
+    {
+      "repetition": 0,
+      "workload_profile": "bursty",
+      "concurrency": 4,
+      "policy_order": [
+        "rr",
+        "fifo",
+        "eevdf",
+        "cfs"
+      ],
+      "parity_ok": true,
+      "hashes": {
+        "rr": "550b5fcb7c0db761",
+        "fifo": "550b5fcb7c0db761",
+        "eevdf": "550b5fcb7c0db761",
+        "cfs": "550b5fcb7c0db761"
+      }
+    },
+    {
+      "repetition": 0,
+      "workload_profile": "bursty",
+      "concurrency": 8,
+      "policy_order": [
+        "cfs",
+        "eevdf",
+        "rr",
+        "fifo"
+      ],
+      "parity_ok": true,
+      "hashes": {
+        "cfs": "550b5fcb7c0db761",
+        "eevdf": "550b5fcb7c0db761",
+        "rr": "550b5fcb7c0db761",
+        "fifo": "550b5fcb7c0db761"
+      }
+    },
+    {
+      "repetition": 0,
+      "workload_profile": "bursty",
+      "concurrency": 16,
+      "policy_order": [
+        "fifo",
+        "cfs",
+        "rr",
+        "eevdf"
+      ],
+      "parity_ok": true,
+      "hashes": {
+        "fifo": "550b5fcb7c0db761",
+        "cfs": "550b5fcb7c0db761",
+        "rr": "550b5fcb7c0db761",
+        "eevdf": "550b5fcb7c0db761"
+      }
+    },
+    {
+      "repetition": 0,
+      "workload_profile": "weighted",
+      "concurrency": 4,
+      "policy_order": [
+        "eevdf",
+        "cfs",
+        "fifo",
+        "rr"
+      ],
+      "parity_ok": true,
+      "hashes": {
+        "eevdf": "bf35918353c3a971",
+        "cfs": "bf35918353c3a971",
+        "fifo": "bf35918353c3a971",
+        "rr": "bf35918353c3a971"
+      }
+    },
+    {
+      "repetition": 0,
+      "workload_profile": "weighted",
+      "concurrency": 8,
+      "policy_order": [
+        "eevdf",
+        "rr",
+        "fifo",
+        "cfs"
+      ],
+      "parity_ok": true,
+      "hashes": {
+        "eevdf": "bf35918353c3a971",
+        "rr": "bf35918353c3a971",
+        "fifo": "bf35918353c3a971",
+        "cfs": "bf35918353c3a971"
+      }
+    },
+    {
+      "repetition": 0,
+      "workload_profile": "weighted",
+      "concurrency": 16,
+      "policy_order": [
+        "fifo",
+        "eevdf",
+        "cfs",
+        "rr"
+      ],
+      "parity_ok": true,
+      "hashes": {
+        "fifo": "bf35918353c3a971",
+        "eevdf": "bf35918353c3a971",
+        "cfs": "bf35918353c3a971",
+        "rr": "bf35918353c3a971"
+      }
+    },
+    {
+      "repetition": 1,
+      "workload_profile": "homogeneous",
+      "concurrency": 4,
+      "policy_order": [
+        "fifo",
+        "rr",
+        "eevdf",
+        "cfs"
+      ],
+      "parity_ok": true,
+      "hashes": {
+        "fifo": "bf35918353c3a971",
+        "rr": "bf35918353c3a971",
+        "eevdf": "bf35918353c3a971",
+        "cfs": "bf35918353c3a971"
+      }
+    },
+    {
+      "repetition": 1,
+      "workload_profile": "homogeneous",
+      "concurrency": 8,
+      "policy_order": [
+        "cfs",
+        "eevdf",
+        "rr",
+        "fifo"
+      ],
+      "parity_ok": true,
+      "hashes": {
+        "cfs": "bf35918353c3a971",
+        "eevdf": "bf35918353c3a971",
+        "rr": "bf35918353c3a971",
+        "fifo": "bf35918353c3a971"
+      }
+    },
+    {
+      "repetition": 1,
+      "workload_profile": "homogeneous",
+      "concurrency": 16,
+      "policy_order": [
+        "fifo",
+        "cfs",
+        "eevdf",
+        "rr"
+      ],
+      "parity_ok": true,
+      "hashes": {
+        "fifo": "bf35918353c3a971",
+        "cfs": "bf35918353c3a971",
+        "eevdf": "bf35918353c3a971",
+        "rr": "bf35918353c3a971"
+      }
+    },
+    {
+      "repetition": 1,
+      "workload_profile": "bursty",
+      "concurrency": 4,
+      "policy_order": [
+        "rr",
+        "eevdf",
+        "cfs",
+        "fifo"
+      ],
+      "parity_ok": true,
+      "hashes": {
+        "rr": "550b5fcb7c0db761",
+        "eevdf": "550b5fcb7c0db761",
+        "cfs": "550b5fcb7c0db761",
+        "fifo": "550b5fcb7c0db761"
+      }
+    },
+    {
+      "repetition": 1,
+      "workload_profile": "bursty",
+      "concurrency": 8,
+      "policy_order": [
+        "rr",
+        "eevdf",
+        "fifo",
+        "cfs"
+      ],
+      "parity_ok": true,
+      "hashes": {
+        "rr": "550b5fcb7c0db761",
+        "eevdf": "550b5fcb7c0db761",
+        "fifo": "550b5fcb7c0db761",
+        "cfs": "550b5fcb7c0db761"
+      }
+    },
+    {
+      "repetition": 1,
+      "workload_profile": "bursty",
+      "concurrency": 16,
+      "policy_order": [
+        "cfs",
+        "fifo",
+        "rr",
+        "eevdf"
+      ],
+      "parity_ok": true,
+      "hashes": {
+        "cfs": "550b5fcb7c0db761",
+        "fifo": "550b5fcb7c0db761",
+        "rr": "550b5fcb7c0db761",
+        "eevdf": "550b5fcb7c0db761"
+      }
+    },
+    {
+      "repetition": 1,
+      "workload_profile": "weighted",
+      "concurrency": 4,
+      "policy_order": [
+        "fifo",
+        "eevdf",
+        "rr",
+        "cfs"
+      ],
+      "parity_ok": true,
+      "hashes": {
+        "fifo": "bf35918353c3a971",
+        "eevdf": "bf35918353c3a971",
+        "rr": "bf35918353c3a971",
+        "cfs": "bf35918353c3a971"
+      }
+    },
+    {
+      "repetition": 1,
+      "workload_profile": "weighted",
+      "concurrency": 8,
+      "policy_order": [
+        "eevdf",
+        "rr",
+        "cfs",
+        "fifo"
+      ],
+      "parity_ok": true,
+      "hashes": {
+        "eevdf": "bf35918353c3a971",
+        "rr": "bf35918353c3a971",
+        "cfs": "bf35918353c3a971",
+        "fifo": "bf35918353c3a971"
+      }
+    },
+    {
+      "repetition": 1,
+      "workload_profile": "weighted",
+      "concurrency": 16,
+      "policy_order": [
+        "rr",
+        "cfs",
+        "fifo",
+        "eevdf"
+      ],
+      "parity_ok": true,
+      "hashes": {
+        "rr": "bf35918353c3a971",
+        "cfs": "bf35918353c3a971",
+        "fifo": "bf35918353c3a971",
+        "eevdf": "bf35918353c3a971"
+      }
+    },
+    {
+      "repetition": 2,
+      "workload_profile": "homogeneous",
+      "concurrency": 4,
+      "policy_order": [
+        "fifo",
+        "cfs",
+        "rr",
+        "eevdf"
+      ],
+      "parity_ok": true,
+      "hashes": {
+        "fifo": "bf35918353c3a971",
+        "cfs": "bf35918353c3a971",
+        "rr": "bf35918353c3a971",
+        "eevdf": "bf35918353c3a971"
+      }
+    },
+    {
+      "repetition": 2,
+      "workload_profile": "homogeneous",
+      "concurrency": 8,
+      "policy_order": [
+        "rr",
+        "fifo",
+        "eevdf",
+        "cfs"
+      ],
+      "parity_ok": true,
+      "hashes": {
+        "rr": "bf35918353c3a971",
+        "fifo": "bf35918353c3a971",
+        "eevdf": "bf35918353c3a971",
+        "cfs": "bf35918353c3a971"
+      }
+    },
+    {
+      "repetition": 2,
+      "workload_profile": "homogeneous",
+      "concurrency": 16,
+      "policy_order": [
+        "rr",
+        "eevdf",
+        "fifo",
+        "cfs"
+      ],
+      "parity_ok": true,
+      "hashes": {
+        "rr": "bf35918353c3a971",
+        "eevdf": "bf35918353c3a971",
+        "fifo": "bf35918353c3a971",
+        "cfs": "bf35918353c3a971"
+      }
+    },
+    {
+      "repetition": 2,
+      "workload_profile": "bursty",
+      "concurrency": 4,
+      "policy_order": [
+        "rr",
+        "fifo",
+        "eevdf",
+        "cfs"
+      ],
+      "parity_ok": true,
+      "hashes": {
+        "rr": "550b5fcb7c0db761",
+        "fifo": "550b5fcb7c0db761",
+        "eevdf": "550b5fcb7c0db761",
+        "cfs": "550b5fcb7c0db761"
+      }
+    },
+    {
+      "repetition": 2,
+      "workload_profile": "bursty",
+      "concurrency": 8,
+      "policy_order": [
+        "rr",
+        "cfs",
+        "fifo",
+        "eevdf"
+      ],
+      "parity_ok": true,
+      "hashes": {
+        "rr": "550b5fcb7c0db761",
+        "cfs": "550b5fcb7c0db761",
+        "fifo": "550b5fcb7c0db761",
+        "eevdf": "550b5fcb7c0db761"
+      }
+    },
+    {
+      "repetition": 2,
+      "workload_profile": "bursty",
+      "concurrency": 16,
+      "policy_order": [
+        "eevdf",
+        "fifo",
+        "cfs",
+        "rr"
+      ],
+      "parity_ok": true,
+      "hashes": {
+        "eevdf": "550b5fcb7c0db761",
+        "fifo": "550b5fcb7c0db761",
+        "cfs": "550b5fcb7c0db761",
+        "rr": "550b5fcb7c0db761"
+      }
+    },
+    {
+      "repetition": 2,
+      "workload_profile": "weighted",
+      "concurrency": 4,
+      "policy_order": [
+        "fifo",
+        "rr",
+        "cfs",
+        "eevdf"
+      ],
+      "parity_ok": true,
+      "hashes": {
+        "fifo": "bf35918353c3a971",
+        "rr": "bf35918353c3a971",
+        "cfs": "bf35918353c3a971",
+        "eevdf": "bf35918353c3a971"
+      }
+    },
+    {
+      "repetition": 2,
+      "workload_profile": "weighted",
+      "concurrency": 8,
+      "policy_order": [
+        "fifo",
+        "cfs",
+        "rr",
+        "eevdf"
+      ],
+      "parity_ok": true,
+      "hashes": {
+        "fifo": "bf35918353c3a971",
+        "cfs": "bf35918353c3a971",
+        "rr": "bf35918353c3a971",
+        "eevdf": "bf35918353c3a971"
+      }
+    },
+    {
+      "repetition": 2,
+      "workload_profile": "weighted",
+      "concurrency": 16,
+      "policy_order": [
+        "cfs",
+        "eevdf",
+        "fifo",
+        "rr"
+      ],
+      "parity_ok": true,
+      "hashes": {
+        "cfs": "bf35918353c3a971",
+        "eevdf": "bf35918353c3a971",
+        "fifo": "bf35918353c3a971",
+        "rr": "bf35918353c3a971"
+      }
+    },
+    {
+      "repetition": 3,
+      "workload_profile": "homogeneous",
+      "concurrency": 4,
+      "policy_order": [
+        "fifo",
+        "eevdf",
+        "cfs",
+        "rr"
+      ],
+      "parity_ok": true,
+      "hashes": {
+        "fifo": "bf35918353c3a971",
+        "eevdf": "bf35918353c3a971",
+        "cfs": "bf35918353c3a971",
+        "rr": "bf35918353c3a971"
+      }
+    },
+    {
+      "repetition": 3,
+      "workload_profile": "homogeneous",
+      "concurrency": 8,
+      "policy_order": [
+        "fifo",
+        "rr",
+        "eevdf",
+        "cfs"
+      ],
+      "parity_ok": true,
+      "hashes": {
+        "fifo": "bf35918353c3a971",
+        "rr": "bf35918353c3a971",
+        "eevdf": "bf35918353c3a971",
+        "cfs": "bf35918353c3a971"
+      }
+    },
+    {
+      "repetition": 3,
+      "workload_profile": "homogeneous",
+      "concurrency": 16,
+      "policy_order": [
+        "rr",
+        "fifo",
+        "eevdf",
+        "cfs"
+      ],
+      "parity_ok": true,
+      "hashes": {
+        "rr": "bf35918353c3a971",
+        "fifo": "bf35918353c3a971",
+        "eevdf": "bf35918353c3a971",
+        "cfs": "bf35918353c3a971"
+      }
+    },
+    {
+      "repetition": 3,
+      "workload_profile": "bursty",
+      "concurrency": 4,
+      "policy_order": [
+        "fifo",
+        "eevdf",
+        "cfs",
+        "rr"
+      ],
+      "parity_ok": true,
+      "hashes": {
+        "fifo": "550b5fcb7c0db761",
+        "eevdf": "550b5fcb7c0db761",
+        "cfs": "550b5fcb7c0db761",
+        "rr": "550b5fcb7c0db761"
+      }
+    },
+    {
+      "repetition": 3,
+      "workload_profile": "bursty",
+      "concurrency": 8,
+      "policy_order": [
+        "eevdf",
+        "fifo",
+        "cfs",
+        "rr"
+      ],
+      "parity_ok": true,
+      "hashes": {
+        "eevdf": "550b5fcb7c0db761",
+        "fifo": "550b5fcb7c0db761",
+        "cfs": "550b5fcb7c0db761",
+        "rr": "550b5fcb7c0db761"
+      }
+    },
+    {
+      "repetition": 3,
+      "workload_profile": "bursty",
+      "concurrency": 16,
+      "policy_order": [
+        "fifo",
+        "eevdf",
+        "cfs",
+        "rr"
+      ],
+      "parity_ok": true,
+      "hashes": {
+        "fifo": "550b5fcb7c0db761",
+        "eevdf": "550b5fcb7c0db761",
+        "cfs": "550b5fcb7c0db761",
+        "rr": "550b5fcb7c0db761"
+      }
+    },
+    {
+      "repetition": 3,
+      "workload_profile": "weighted",
+      "concurrency": 4,
+      "policy_order": [
+        "rr",
+        "eevdf",
+        "cfs",
+        "fifo"
+      ],
+      "parity_ok": true,
+      "hashes": {
+        "rr": "bf35918353c3a971",
+        "eevdf": "bf35918353c3a971",
+        "cfs": "bf35918353c3a971",
+        "fifo": "bf35918353c3a971"
+      }
+    },
+    {
+      "repetition": 3,
+      "workload_profile": "weighted",
+      "concurrency": 8,
+      "policy_order": [
+        "rr",
+        "cfs",
+        "eevdf",
+        "fifo"
+      ],
+      "parity_ok": true,
+      "hashes": {
+        "rr": "bf35918353c3a971",
+        "cfs": "bf35918353c3a971",
+        "eevdf": "bf35918353c3a971",
+        "fifo": "bf35918353c3a971"
+      }
+    },
+    {
+      "repetition": 3,
+      "workload_profile": "weighted",
+      "concurrency": 16,
+      "policy_order": [
+        "rr",
+        "fifo",
+        "eevdf",
+        "cfs"
+      ],
+      "parity_ok": true,
+      "hashes": {
+        "rr": "bf35918353c3a971",
+        "fifo": "bf35918353c3a971",
+        "eevdf": "bf35918353c3a971",
+        "cfs": "bf35918353c3a971"
+      }
+    },
+    {
+      "repetition": 4,
+      "workload_profile": "homogeneous",
+      "concurrency": 4,
+      "policy_order": [
+        "rr",
+        "eevdf",
+        "cfs",
+        "fifo"
+      ],
+      "parity_ok": true,
+      "hashes": {
+        "rr": "bf35918353c3a971",
+        "eevdf": "bf35918353c3a971",
+        "cfs": "bf35918353c3a971",
+        "fifo": "bf35918353c3a971"
+      }
+    },
+    {
+      "repetition": 4,
+      "workload_profile": "homogeneous",
+      "concurrency": 8,
+      "policy_order": [
+        "fifo",
+        "rr",
+        "eevdf",
+        "cfs"
+      ],
+      "parity_ok": true,
+      "hashes": {
+        "fifo": "bf35918353c3a971",
+        "rr": "bf35918353c3a971",
+        "eevdf": "bf35918353c3a971",
+        "cfs": "bf35918353c3a971"
+      }
+    },
+    {
+      "repetition": 4,
+      "workload_profile": "homogeneous",
+      "concurrency": 16,
+      "policy_order": [
+        "eevdf",
+        "cfs",
+        "rr",
+        "fifo"
+      ],
+      "parity_ok": true,
+      "hashes": {
+        "eevdf": "bf35918353c3a971",
+        "cfs": "bf35918353c3a971",
+        "rr": "bf35918353c3a971",
+        "fifo": "bf35918353c3a971"
+      }
+    },
+    {
+      "repetition": 4,
+      "workload_profile": "bursty",
+      "concurrency": 4,
+      "policy_order": [
+        "eevdf",
+        "rr",
+        "cfs",
+        "fifo"
+      ],
+      "parity_ok": true,
+      "hashes": {
+        "eevdf": "550b5fcb7c0db761",
+        "rr": "550b5fcb7c0db761",
+        "cfs": "550b5fcb7c0db761",
+        "fifo": "550b5fcb7c0db761"
+      }
+    },
+    {
+      "repetition": 4,
+      "workload_profile": "bursty",
+      "concurrency": 8,
+      "policy_order": [
+        "eevdf",
+        "rr",
+        "fifo",
+        "cfs"
+      ],
+      "parity_ok": true,
+      "hashes": {
+        "eevdf": "550b5fcb7c0db761",
+        "rr": "550b5fcb7c0db761",
+        "fifo": "550b5fcb7c0db761",
+        "cfs": "550b5fcb7c0db761"
+      }
+    },
+    {
+      "repetition": 4,
+      "workload_profile": "bursty",
+      "concurrency": 16,
+      "policy_order": [
+        "fifo",
+        "cfs",
+        "rr",
+        "eevdf"
+      ],
+      "parity_ok": true,
+      "hashes": {
+        "fifo": "550b5fcb7c0db761",
+        "cfs": "550b5fcb7c0db761",
+        "rr": "550b5fcb7c0db761",
+        "eevdf": "550b5fcb7c0db761"
+      }
+    },
+    {
+      "repetition": 4,
+      "workload_profile": "weighted",
+      "concurrency": 4,
+      "policy_order": [
+        "fifo",
+        "eevdf",
+        "cfs",
+        "rr"
+      ],
+      "parity_ok": true,
+      "hashes": {
+        "fifo": "bf35918353c3a971",
+        "eevdf": "bf35918353c3a971",
+        "cfs": "bf35918353c3a971",
+        "rr": "bf35918353c3a971"
+      }
+    },
+    {
+      "repetition": 4,
+      "workload_profile": "weighted",
+      "concurrency": 8,
+      "policy_order": [
+        "eevdf",
+        "cfs",
+        "fifo",
+        "rr"
+      ],
+      "parity_ok": true,
+      "hashes": {
+        "eevdf": "bf35918353c3a971",
+        "cfs": "bf35918353c3a971",
+        "fifo": "bf35918353c3a971",
+        "rr": "bf35918353c3a971"
+      }
+    },
+    {
+      "repetition": 4,
+      "workload_profile": "weighted",
+      "concurrency": 16,
+      "policy_order": [
+        "cfs",
+        "fifo",
+        "eevdf",
+        "rr"
+      ],
+      "parity_ok": true,
+      "hashes": {
+        "cfs": "bf35918353c3a971",
+        "fifo": "bf35918353c3a971",
+        "eevdf": "bf35918353c3a971",
+        "rr": "bf35918353c3a971"
+      }
+    }
+  ],
+  "manifest_files": [
+    "manifest_20261216T235831Z_stress_homogeneous_c4_r0_eevdf_504843.json",
+    "manifest_20261217T000057Z_stress_homogeneous_c4_r0_cfs_101cff.json",
+    "manifest_20261217T000323Z_stress_homogeneous_c4_r0_rr_a7b321.json",
+    "manifest_20261217T000548Z_stress_homogeneous_c4_r0_fifo_b90fe9.json",
+    "manifest_20261217T000812Z_stress_homogeneous_c8_r0_cfs_005eaf.json",
+    "manifest_20261217T001040Z_stress_homogeneous_c8_r0_rr_d29e41.json",
+    "manifest_20261217T001306Z_stress_homogeneous_c8_r0_eevdf_074159.json",
+    "manifest_20261217T001530Z_stress_homogeneous_c8_r0_fifo_d5d8d0.json",
+    "manifest_20261217T001751Z_stress_homogeneous_c16_r0_rr_ce8132.json",
+    "manifest_20261217T002015Z_stress_homogeneous_c16_r0_fifo_347373.json",
+    "manifest_20261217T002237Z_stress_homogeneous_c16_r0_eevdf_9f148f.json",
+    "manifest_20261217T002502Z_stress_homogeneous_c16_r0_cfs_acbc9b.json",
+    "manifest_20261217T002727Z_stress_bursty_c4_r0_rr_d864ea.json",
+    "manifest_20261217T002940Z_stress_bursty_c4_r0_fifo_e83086.json",
+    "manifest_20261217T003152Z_stress_bursty_c4_r0_eevdf_9aa24c.json",
+    "manifest_20261217T003405Z_stress_bursty_c4_r0_cfs_82ef20.json",
+    "manifest_20261217T003618Z_stress_bursty_c8_r0_cfs_7856cb.json",
+    "manifest_20261217T003832Z_stress_bursty_c8_r0_eevdf_34cf6c.json",
+    "manifest_20261217T004047Z_stress_bursty_c8_r0_rr_104637.json",
+    "manifest_20261217T004304Z_stress_bursty_c8_r0_fifo_e07840.json",
+    "manifest_20261217T004519Z_stress_bursty_c16_r0_fifo_7079fc.json",
+    "manifest_20261217T004733Z_stress_bursty_c16_r0_cfs_401837.json",
+    "manifest_20261217T004951Z_stress_bursty_c16_r0_rr_9d1309.json",
+    "manifest_20261217T005208Z_stress_bursty_c16_r0_eevdf_68dae8.json",
+    "manifest_20261217T005423Z_stress_weighted_c4_r0_eevdf_a85b0b.json",
+    "manifest_20261217T005647Z_stress_weighted_c4_r0_cfs_2b62e0.json",
+    "manifest_20261217T005911Z_stress_weighted_c4_r0_fifo_e1c405.json",
+    "manifest_20261217T010132Z_stress_weighted_c4_r0_rr_4ebbd6.json",
+    "manifest_20261217T010356Z_stress_weighted_c8_r0_eevdf_b1cef4.json",
+    "manifest_20261217T010620Z_stress_weighted_c8_r0_rr_cb4114.json",
+    "manifest_20261217T010844Z_stress_weighted_c8_r0_fifo_b07e68.json",
+    "manifest_20261217T011106Z_stress_weighted_c8_r0_cfs_946b81.json",
+    "manifest_20261217T011330Z_stress_weighted_c16_r0_fifo_aef57d.json",
+    "manifest_20261217T011551Z_stress_weighted_c16_r0_eevdf_2f5982.json",
+    "manifest_20261217T011816Z_stress_weighted_c16_r0_cfs_b3c8fe.json",
+    "manifest_20261217T012041Z_stress_weighted_c16_r0_rr_ea7737.json",
+    "manifest_20261217T012306Z_stress_homogeneous_c4_r1_fifo_1fa6fa.json",
+    "manifest_20261217T012528Z_stress_homogeneous_c4_r1_rr_994dca.json",
+    "manifest_20261217T012751Z_stress_homogeneous_c4_r1_eevdf_3204cb.json",
+    "manifest_20261217T013014Z_stress_homogeneous_c4_r1_cfs_dd5eb7.json",
+    "manifest_20261217T013238Z_stress_homogeneous_c8_r1_cfs_6e3c9f.json",
+    "manifest_20261217T013502Z_stress_homogeneous_c8_r1_eevdf_320406.json",
+    "manifest_20261217T013726Z_stress_homogeneous_c8_r1_rr_e4330b.json",
+    "manifest_20261217T013951Z_stress_homogeneous_c8_r1_fifo_04ad02.json",
+    "manifest_20261217T014212Z_stress_homogeneous_c16_r1_fifo_dc351a.json",
+    "manifest_20261217T014433Z_stress_homogeneous_c16_r1_cfs_7afc59.json",
+    "manifest_20261217T014658Z_stress_homogeneous_c16_r1_eevdf_0f9a67.json",
+    "manifest_20261217T014923Z_stress_homogeneous_c16_r1_rr_e107d1.json",
+    "manifest_20261217T015148Z_stress_bursty_c4_r1_rr_5ed57d.json",
+    "manifest_20261217T015400Z_stress_bursty_c4_r1_eevdf_52651c.json",
+    "manifest_20261217T015613Z_stress_bursty_c4_r1_cfs_507dc3.json",
+    "manifest_20261217T015825Z_stress_bursty_c4_r1_fifo_53883b.json",
+    "manifest_20261217T020036Z_stress_bursty_c8_r1_rr_433fa8.json",
+    "manifest_20261217T020250Z_stress_bursty_c8_r1_eevdf_eaf302.json",
+    "manifest_20261217T020503Z_stress_bursty_c8_r1_fifo_04b534.json",
+    "manifest_20261217T020718Z_stress_bursty_c8_r1_cfs_59e7f0.json",
+    "manifest_20261217T020932Z_stress_bursty_c16_r1_cfs_4c2fca.json",
+    "manifest_20261217T021146Z_stress_bursty_c16_r1_fifo_099567.json",
+    "manifest_20261217T021358Z_stress_bursty_c16_r1_rr_3b5ae6.json",
+    "manifest_20261217T021611Z_stress_bursty_c16_r1_eevdf_dc2087.json",
+    "manifest_20261217T021825Z_stress_weighted_c4_r1_fifo_e2986c.json",
+    "manifest_20261217T022047Z_stress_weighted_c4_r1_eevdf_986548.json",
+    "manifest_20261217T022310Z_stress_weighted_c4_r1_rr_cf70df.json",
+    "manifest_20261217T022533Z_stress_weighted_c4_r1_cfs_3c2a79.json",
+    "manifest_20261217T022757Z_stress_weighted_c8_r1_eevdf_6203b2.json",
+    "manifest_20261217T023022Z_stress_weighted_c8_r1_rr_dbf7b3.json",
+    "manifest_20261217T023246Z_stress_weighted_c8_r1_cfs_a4a773.json",
+    "manifest_20261217T023511Z_stress_weighted_c8_r1_fifo_3189ca.json",
+    "manifest_20261217T023732Z_stress_weighted_c16_r1_rr_8e5cff.json",
+    "manifest_20261217T023957Z_stress_weighted_c16_r1_cfs_36813a.json",
+    "manifest_20261217T024223Z_stress_weighted_c16_r1_fifo_75e69a.json",
+    "manifest_20261217T024444Z_stress_weighted_c16_r1_eevdf_a007ff.json",
+    "manifest_20261217T024710Z_stress_homogeneous_c4_r2_fifo_8c50a3.json",
+    "manifest_20261217T024932Z_stress_homogeneous_c4_r2_cfs_bd4a0d.json",
+    "manifest_20261217T025156Z_stress_homogeneous_c4_r2_rr_0fb8c2.json",
+    "manifest_20261217T025420Z_stress_homogeneous_c4_r2_eevdf_a7b5d0.json",
+    "manifest_20261217T025644Z_stress_homogeneous_c8_r2_rr_6fb8d5.json",
+    "manifest_20261217T025909Z_stress_homogeneous_c8_r2_fifo_b40aa8.json",
+    "manifest_20261217T030131Z_stress_homogeneous_c8_r2_eevdf_a46dde.json",
+    "manifest_20261217T030356Z_stress_homogeneous_c8_r2_cfs_b5ecc9.json",
+    "manifest_20261217T030621Z_stress_homogeneous_c16_r2_rr_839bb5.json",
+    "manifest_20261217T030847Z_stress_homogeneous_c16_r2_eevdf_cdb659.json",
+    "manifest_20261217T031112Z_stress_homogeneous_c16_r2_fifo_90fda7.json",
+    "manifest_20261217T031334Z_stress_homogeneous_c16_r2_cfs_6d9015.json",
+    "manifest_20261217T031559Z_stress_bursty_c4_r2_rr_15fb74.json",
+    "manifest_20261217T031812Z_stress_bursty_c4_r2_fifo_9c2f2a.json",
+    "manifest_20261217T032023Z_stress_bursty_c4_r2_eevdf_f7efc3.json",
+    "manifest_20261217T032235Z_stress_bursty_c4_r2_cfs_012848.json",
+    "manifest_20261217T032448Z_stress_bursty_c8_r2_rr_6a3f9e.json",
+    "manifest_20261217T032702Z_stress_bursty_c8_r2_cfs_0a0dab.json",
+    "manifest_20261217T032915Z_stress_bursty_c8_r2_fifo_662bea.json",
+    "manifest_20261217T033127Z_stress_bursty_c8_r2_eevdf_c7b301.json",
+    "manifest_20261217T033341Z_stress_bursty_c16_r2_eevdf_40de3e.json",
+    "manifest_20261217T033554Z_stress_bursty_c16_r2_fifo_cd9c45.json",
+    "manifest_20261217T033805Z_stress_bursty_c16_r2_cfs_a31199.json",
+    "manifest_20261217T034019Z_stress_bursty_c16_r2_rr_564bd6.json",
+    "manifest_20261217T034233Z_stress_weighted_c4_r2_fifo_de2054.json",
+    "manifest_20261217T034455Z_stress_weighted_c4_r2_rr_034b8a.json",
+    "manifest_20261217T034718Z_stress_weighted_c4_r2_cfs_7affc6.json",
+    "manifest_20261217T034942Z_stress_weighted_c4_r2_eevdf_d4812e.json",
+    "manifest_20261217T035206Z_stress_weighted_c8_r2_fifo_f92747.json",
+    "manifest_20261217T035428Z_stress_weighted_c8_r2_cfs_ca8a70.json",
+    "manifest_20261217T035657Z_stress_weighted_c8_r2_rr_6229fa.json",
+    "manifest_20261217T035924Z_stress_weighted_c8_r2_eevdf_49b6b0.json",
+    "manifest_20261217T040153Z_stress_weighted_c16_r2_cfs_f29fc9.json",
+    "manifest_20261217T040419Z_stress_weighted_c16_r2_eevdf_173ee6.json",
+    "manifest_20261217T040644Z_stress_weighted_c16_r2_fifo_858877.json",
+    "manifest_20261217T040906Z_stress_weighted_c16_r2_rr_a8aec7.json",
+    "manifest_20261217T041135Z_stress_homogeneous_c4_r3_fifo_ae07df.json",
+    "manifest_20261217T041358Z_stress_homogeneous_c4_r3_eevdf_357565.json",
+    "manifest_20261217T041622Z_stress_homogeneous_c4_r3_cfs_8f28ec.json",
+    "manifest_20261217T041845Z_stress_homogeneous_c4_r3_rr_29b5b2.json",
+    "manifest_20261217T042108Z_stress_homogeneous_c8_r3_fifo_b8d5b7.json",
+    "manifest_20261217T042330Z_stress_homogeneous_c8_r3_rr_841b22.json",
+    "manifest_20261217T042554Z_stress_homogeneous_c8_r3_eevdf_0e12b5.json",
+    "manifest_20261217T042818Z_stress_homogeneous_c8_r3_cfs_f9e7e8.json",
+    "manifest_20261217T043043Z_stress_homogeneous_c16_r3_rr_e40a21.json",
+    "manifest_20261217T043307Z_stress_homogeneous_c16_r3_fifo_3ef8cd.json",
+    "manifest_20261217T043529Z_stress_homogeneous_c16_r3_eevdf_46430f.json",
+    "manifest_20261217T043757Z_stress_homogeneous_c16_r3_cfs_75bf6f.json",
+    "manifest_20261217T044023Z_stress_bursty_c4_r3_fifo_2e154c.json",
+    "manifest_20261217T044236Z_stress_bursty_c4_r3_eevdf_9444a0.json",
+    "manifest_20261217T044452Z_stress_bursty_c4_r3_cfs_13a355.json",
+    "manifest_20261217T044708Z_stress_bursty_c4_r3_rr_70af79.json",
+    "manifest_20261217T044924Z_stress_bursty_c8_r3_eevdf_98f5cf.json",
+    "manifest_20261217T045140Z_stress_bursty_c8_r3_fifo_51e734.json",
+    "manifest_20261217T045352Z_stress_bursty_c8_r3_cfs_84cc5f.json",
+    "manifest_20261217T045606Z_stress_bursty_c8_r3_rr_a15b86.json",
+    "manifest_20261217T045819Z_stress_bursty_c16_r3_fifo_e038a2.json",
+    "manifest_20261217T050030Z_stress_bursty_c16_r3_eevdf_d64474.json",
+    "manifest_20261217T050244Z_stress_bursty_c16_r3_cfs_dfc824.json",
+    "manifest_20261217T050501Z_stress_bursty_c16_r3_rr_d9200a.json",
+    "manifest_20261217T050719Z_stress_weighted_c4_r3_rr_8d316a.json",
+    "manifest_20261217T050946Z_stress_weighted_c4_r3_eevdf_a2d0be.json",
+    "manifest_20261217T051213Z_stress_weighted_c4_r3_cfs_e1f91b.json",
+    "manifest_20261217T051441Z_stress_weighted_c4_r3_fifo_dbcd72.json",
+    "manifest_20261217T051706Z_stress_weighted_c8_r3_rr_398201.json",
+    "manifest_20261217T051933Z_stress_weighted_c8_r3_cfs_7c4765.json",
+    "manifest_20261217T052201Z_stress_weighted_c8_r3_eevdf_2f8901.json",
+    "manifest_20261217T052430Z_stress_weighted_c8_r3_fifo_6c82de.json",
+    "manifest_20261217T052655Z_stress_weighted_c16_r3_rr_10b74d.json",
+    "manifest_20261217T052923Z_stress_weighted_c16_r3_fifo_4dfb09.json",
+    "manifest_20261217T053147Z_stress_weighted_c16_r3_eevdf_8baa4f.json",
+    "manifest_20261217T053416Z_stress_weighted_c16_r3_cfs_98155e.json",
+    "manifest_20261217T053644Z_stress_homogeneous_c4_r4_rr_7ba938.json",
+    "manifest_20261217T053911Z_stress_homogeneous_c4_r4_eevdf_6757f9.json",
+    "manifest_20261217T054138Z_stress_homogeneous_c4_r4_cfs_d0b96a.json",
+    "manifest_20261217T054403Z_stress_homogeneous_c4_r4_fifo_13c25e.json",
+    "manifest_20261217T054624Z_stress_homogeneous_c8_r4_fifo_4aa33a.json",
+    "manifest_20261217T054845Z_stress_homogeneous_c8_r4_rr_14881b.json",
+    "manifest_20261217T055109Z_stress_homogeneous_c8_r4_eevdf_29950e.json",
+    "manifest_20261217T055334Z_stress_homogeneous_c8_r4_cfs_1dd537.json",
+    "manifest_20261217T055604Z_stress_homogeneous_c16_r4_eevdf_dc15fb.json",
+    "manifest_20261217T055829Z_stress_homogeneous_c16_r4_cfs_eddbc1.json",
+    "manifest_20261217T060054Z_stress_homogeneous_c16_r4_rr_194ffd.json",
+    "manifest_20261217T060319Z_stress_homogeneous_c16_r4_fifo_7c384f.json",
+    "manifest_20261217T060540Z_stress_bursty_c4_r4_eevdf_f98ae0.json",
+    "manifest_20261217T060752Z_stress_bursty_c4_r4_rr_cde79e.json",
+    "manifest_20261217T061005Z_stress_bursty_c4_r4_cfs_2b4ad5.json",
+    "manifest_20261217T061217Z_stress_bursty_c4_r4_fifo_be6502.json",
+    "manifest_20261217T061431Z_stress_bursty_c8_r4_eevdf_9773ff.json",
+    "manifest_20261217T061644Z_stress_bursty_c8_r4_rr_8c9cbf.json",
+    "manifest_20261217T061858Z_stress_bursty_c8_r4_fifo_2e38f8.json",
+    "manifest_20261217T062111Z_stress_bursty_c8_r4_cfs_a793ee.json",
+    "manifest_20261217T062324Z_stress_bursty_c16_r4_fifo_133429.json",
+    "manifest_20261217T062538Z_stress_bursty_c16_r4_cfs_247fb0.json",
+    "manifest_20261217T062753Z_stress_bursty_c16_r4_rr_1979d0.json",
+    "manifest_20261217T063012Z_stress_bursty_c16_r4_eevdf_f0724d.json",
+    "manifest_20261217T063228Z_stress_weighted_c4_r4_fifo_9d8185.json",
+    "manifest_20261217T063452Z_stress_weighted_c4_r4_eevdf_f2f984.json",
+    "manifest_20261217T063717Z_stress_weighted_c4_r4_cfs_9c780b.json",
+    "manifest_20261217T063944Z_stress_weighted_c4_r4_rr_392891.json",
+    "manifest_20261217T064213Z_stress_weighted_c8_r4_eevdf_b2e6ea.json",
+    "manifest_20261217T064443Z_stress_weighted_c8_r4_cfs_1c4ddc.json",
+    "manifest_20261217T064716Z_stress_weighted_c8_r4_fifo_7ed264.json",
+    "manifest_20261217T064945Z_stress_weighted_c8_r4_rr_452540.json",
+    "manifest_20261217T065210Z_stress_weighted_c16_r4_cfs_c3acb5.json",
+    "manifest_20261217T065435Z_stress_weighted_c16_r4_fifo_ea5759.json",
+    "manifest_20261217T065658Z_stress_weighted_c16_r4_eevdf_6a1dcb.json",
+    "manifest_20261217T065925Z_stress_weighted_c16_r4_rr_0c732b.json"
+  ]
+}
