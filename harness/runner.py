@@ -54,10 +54,10 @@ def load_config(config_path: str | Path = DEFAULT_CONFIG) -> dict[str, Any]:
         return dict(yaml.safe_load(f))
 
 
-def check_competing_gpu_processes(device_id: int = 0) -> list[dict[str, Any]]:
+def check_competing_gpu_processes(device_id: int = 0) -> list[dict[str, Any]] | None:
     """Return any *other* active compute processes on GPU ``device_id``.
 
-    Degrades gracefully to ``[]`` when NVML/GPU is unavailable or restricted.
+    None means the process list could not be queried.
     """
     my_pid = os.getpid()
     others: list[dict[str, Any]] = []
@@ -80,7 +80,7 @@ def check_competing_gpu_processes(device_id: int = 0) -> list[dict[str, Any]]:
         finally:
             pynvml.nvmlShutdown()
     except Exception:
-        return []
+        return None
     return others
 
 
@@ -137,7 +137,7 @@ def write_requests_csv(
     records = [r.to_record() for r in requests]
     fieldnames = list(records[0].keys()) if records else []
 
-    with path.open("w", newline="", encoding="utf-8") as f:
+    with path.open("x", newline="", encoding="utf-8") as f:
         if metadata:
             for k, v in metadata.items():
                 f.write(f"# {k}: {v}\n")
@@ -217,6 +217,8 @@ def run_single_experiment(
     real_time_arrivals: bool = False,
     strict_exclusive_gpu: bool = False,
     verbose: bool = True,
+    campaign_id: str | None = None,
+    run_options: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Execute one ``(model, workload, concurrency, repetition, policy)`` run."""
     out_dir = Path(output_dir)
@@ -240,6 +242,10 @@ def run_single_experiment(
 
     # Check for competing GPU compute processes
     competing = check_competing_gpu_processes(device_id=device_id)
+    if env_label == "final" and not backend.model_info().get("device", "").startswith("cuda"):
+        raise RuntimeError("Final runs require a CUDA backend")
+    if competing is None and strict_exclusive_gpu:
+        raise RuntimeError("Cannot verify exclusive GPU access")
     if competing:
         msg = f"[harness] Competing GPU processes detected on device {device_id}: {competing}"
         if strict_exclusive_gpu:
@@ -266,6 +272,12 @@ def run_single_experiment(
         )
         cooldown_res["skipped"] = False
 
+    if env_label == "final" and (
+        cooldown_res["skipped"] or not cooldown_res["success"]
+        or not cooldown_res["nvml_available"] or cooldown_res["final_temp_c"] is None
+    ):
+        raise RuntimeError(f"Final run requires a verified cooldown: {cooldown_res}")
+
     meta = collect_metadata(config_path=config_path, device_id=device_id)
     cpu_info = cpu_telemetry_summary()
     rapl_before = rapl_snapshot()
@@ -274,12 +286,19 @@ def run_single_experiment(
     timestamp_utc = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
 
     # Start background NVML telemetry
-    logger = NvmlLogger(device_id=device_id, rate_hz=rate_hz)
+    backend.reset_memory_peaks()
+    logger = NvmlLogger(
+        device_id=device_id, rate_hz=rate_hz,
+        log_throttle_reasons=bool(tel_cfg.get("log_throttle_reasons", True)),
+    )
     logger.start()
 
     try:
         fresh_requests = workload_spec.to_inference_requests()
-        policy = create_policy(policy_name, sched_cfg)
+        # Policy-specific quanta take precedence over the model fallback.
+        rr = {"quantum_tokens": model_cfg.get("decode_step_tokens", 16),
+              **sched_cfg.get("round_robin", {})}
+        policy = create_policy(policy_name, {**sched_cfg, "round_robin": rr})
         dispatcher = Dispatcher(
             backend=backend,
             policy=policy,
@@ -345,8 +364,13 @@ def run_single_experiment(
     write_decisions_csv(dispatch_res.decisions, dec_path, metadata=common_csv_meta)
 
     manifest: dict[str, Any] = {
-        "schema_version": "1.0",
+        "schema_version": "1.1",
+        "campaign_id": campaign_id,
+        "run_options": run_options or {},
         "run_id": run_id,
+        "throttle_logging": logger.log_throttle_reasons,
+        "cooldown_target_c": tel_cfg.get("cooldown_target_temp_c", 45.0),
+        "gpu_process_check_ok": competing is not None,
         "timestamp_utc": timestamp_utc,
         "env": env_label,
         "model_profile": model_profile,
@@ -371,6 +395,7 @@ def run_single_experiment(
         "telemetry_summary": e_sum,
         "throttle_summary": asdict(t_stats),
         "dispatch_summary": {
+            "context_limited_requests": sum(r.context_limit_reached for r in dispatch_res.requests),
             "makespan_s": dispatch_res.makespan_s,
             "total_steps": dispatch_res.total_steps,
             "total_prefill_steps": dispatch_res.total_prefill_steps,
@@ -379,6 +404,7 @@ def run_single_experiment(
             "total_prompt_tokens": total_prompt_tokens,
             "total_generated_tokens": total_gen_tokens,
             "peak_vram_allocated_mb": dispatch_res.peak_vram_allocated_mb,
+            "allocator_peak_mib": backend.allocator_peak_mib(),
             "peak_vram_reserved_mb": dispatch_res.peak_vram_reserved_mb,
             "peak_kv_cache_mb": dispatch_res.peak_kv_cache_mb,
             "peak_active_requests": dispatch_res.peak_active_requests,
@@ -394,7 +420,8 @@ def run_single_experiment(
         },
     }
 
-    man_path.write_text(json.dumps(_json_safe(manifest), indent=2) + "\n", encoding="utf-8")
+    with man_path.open("x", encoding="utf-8") as stream:
+        stream.write(json.dumps(_json_safe(manifest), indent=2) + "\n")
 
     if verbose:
         print(
@@ -456,6 +483,33 @@ def run_campaign(
     base_seed = int(seed if seed is not None else proj_cfg.get("seed", 42))
     randomize_order = bool(tel_cfg.get("randomize_policy_order", True))
 
+    if not policy_list or not workload_list or not conc_list:
+        raise ValueError("Campaign grid cannot be empty")
+    if min(n_reps, n_reqs, *conc_list) < 1:
+        raise ValueError("Repetitions, request count and concurrency must be positive")
+    policy_list = [create_policy(p, sched_cfg).name for p in policy_list]
+    for values in (policy_list, workload_list, conc_list):
+        if len(set(values)) != len(values):
+            raise ValueError(f"Duplicate campaign entries: {values}")
+    if not engine_cfg.get("greedy", True):
+        raise ValueError("Only greedy decoding is supported")
+    backend_kind = (backend_override or engine_cfg.get("backend", "pytorch")).strip().lower()
+    synthetic = model_cfg.get("synthetic") or backend_kind == "mock"
+    if env_label == "final" and (skip_cooldown or synthetic):
+        raise ValueError("Final runs require a real model and verified cooldown")
+    campaign_ts = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    campaign_id = f"{campaign_ts}_{profile}_{uuid.uuid4().hex[:6]}"
+    run_options = {
+        "ignore_eos": ignore_eos,
+        "local_files_only": local_files_only or bool(model_cfg.get("local_files_only")),
+        "strict_exclusive_gpu": strict_exclusive_gpu,
+        "token_scale": token_scale,
+        "max_new_tokens_cap": max_new_tokens_cap,
+        "policies": policy_list,
+        "scheduler": sched_cfg,
+        "telemetry": tel_cfg,
+    }
+
     prompt_bank = Path(wl_cfg.get("prompt_bank_path", DEFAULT_PROMPT_BANK))
     if not prompt_bank.is_absolute():
         prompt_bank = _REPO_ROOT / prompt_bank
@@ -463,6 +517,8 @@ def run_campaign(
     out_dir = Path(output_dir or out_cfg.get("results_raw_dir", "results/raw"))
     if not out_dir.is_absolute():
         out_dir = _REPO_ROOT / out_dir
+    if synthetic and out_dir.resolve().is_relative_to((_REPO_ROOT / "results/raw").resolve()):
+        raise ValueError("Use a temporary --output-dir for synthetic or mock runs")
     out_dir.mkdir(parents=True, exist_ok=True)
 
     # Pre-generate deterministic workloads once so every policy & repetition sees identical requests
@@ -526,12 +582,16 @@ def run_campaign(
                             real_time_arrivals=real_time_arrivals,
                             strict_exclusive_gpu=strict_exclusive_gpu,
                             verbose=verbose,
+                            campaign_id=campaign_id,
+                            run_options=run_options,
                         )
                         manifests.append(man)
-                        cell_hashes[pol] = man["output_parity_sha256"]
+                        dispatch = man["dispatch_summary"]
+                        valid = not (dispatch["failed_requests"] or dispatch["context_limited_requests"])
+                        cell_hashes[pol] = man["output_parity_sha256"] if valid else ""
 
                     unique_hashes = set(cell_hashes.values())
-                    parity_ok = len(unique_hashes) <= 1
+                    parity_ok = len(unique_hashes) == 1 and "" not in unique_hashes
                     parity_checks.append(
                         {
                             "repetition": rep,
@@ -547,10 +607,8 @@ def run_campaign(
     finally:
         backend.close()
 
-    campaign_ts = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-    campaign_id = f"{campaign_ts}_{profile}_{uuid.uuid4().hex[:6]}"
     campaign_summary = {
-        "schema_version": "1.0",
+        "schema_version": "1.1",
         "campaign_id": campaign_id,
         "env": env_label,
         "model_profile": profile,
@@ -567,7 +625,8 @@ def run_campaign(
     }
 
     campaign_path = out_dir / f"campaign_{campaign_id}.json"
-    campaign_path.write_text(json.dumps(_json_safe(campaign_summary), indent=2) + "\n", encoding="utf-8")
+    with campaign_path.open("x", encoding="utf-8") as stream:
+        stream.write(json.dumps(_json_safe(campaign_summary), indent=2) + "\n")
     if verbose:
         print(
             f"\nCampaign complete: {len(manifests)} runs saved under {out_dir} "

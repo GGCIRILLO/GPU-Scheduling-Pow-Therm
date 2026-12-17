@@ -39,7 +39,7 @@ class EEVDFPolicy(SchedulingPolicy):
         self,
         base_weight: float = 1024.0,
         default_slice_tokens: int = 16,
-        min_granularity_tokens: int = 8,
+        min_granularity_tokens: int = 1,
         prefill_token_cost: float = 0.25,
     ) -> None:
         self.base_weight = max(1e-6, float(base_weight))
@@ -62,7 +62,8 @@ class EEVDFPolicy(SchedulingPolicy):
         return max(float(req.weight), 1e-6)
 
     def _req_slice(self, req: InferenceRequest) -> int:
-        return int(req.slice_tokens) if req.slice_tokens > 0 else self.default_slice_tokens
+        requested = int(req.slice_tokens) if req.slice_tokens > 0 else self.default_slice_tokens
+        return max(self.min_granularity_tokens, requested)
 
     def _compute_deadline(self, req: InferenceRequest) -> float:
         w = self._req_weight(req)

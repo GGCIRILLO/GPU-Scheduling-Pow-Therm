@@ -54,6 +54,10 @@ class DecisionRecord:
     kv_cache_mb: float
     preempted_prev: bool
     completed: bool
+    vruntime_after: float = 0.0
+    virtual_deadline_after: float = 0.0
+    lag_after: float = 0.0
+    avg_vruntime_after: float = 0.0
 
 
 @dataclass
@@ -111,6 +115,8 @@ class Dispatcher:
         self.backend = backend
         self.policy = policy
         self.prefill_chunk_size = max(1, int(prefill_chunk_size))
+        if max_concurrency is not None and max_concurrency < 1:
+            raise ValueError("max_concurrency must be positive")
         self.max_concurrency = max_concurrency
         self.real_time_arrivals = real_time_arrivals
         self.detokenize_outputs = detokenize_outputs
@@ -123,6 +129,8 @@ class Dispatcher:
             if not req.prompt_token_ids:
                 req.prompt_token_ids = self.backend.tokenize(req.prompt_text)
 
+        if len({r.request_id for r in requests}) != len(requests):
+            raise ValueError("Duplicate request ID")
         pending = sorted(requests, key=lambda r: (r.arrival_time_s, r.arrival_seq))
         active: dict[str, InferenceRequest] = {}
         decisions: list[DecisionRecord] = []
@@ -167,8 +175,7 @@ class Dispatcher:
 
             pick = self.policy.pick_next()
             if pick is None:
-                # Defensive guard against empty ready state
-                break
+                raise RuntimeError("Scheduler returned no work with active requests")
 
             req, quantum_tokens = pick
             phase_before = req.current_phase
@@ -197,7 +204,7 @@ class Dispatcher:
                 )
             except MemoryError as exc:
                 req.state = RequestState.FAILED
-                req.error = str(exc)
+                req.error = f"{type(exc).__name__}: {exc}"
                 req.completed_at_s = time.perf_counter() - t_run_start
                 self.backend.free_kv_cache(req)
                 self.policy.on_complete(req)
@@ -235,9 +242,13 @@ class Dispatcher:
                     tokens_generated=step_res.tokens_generated,
                     step_elapsed_s=step_res.elapsed_s,
                     queue_len=queue_len,
-                    vruntime=float(snap_after.get("vruntime", req.vruntime)),
-                    virtual_deadline=float(snap_after.get("virtual_deadline", req.virtual_deadline)),
-                    lag=float(snap_after.get("lag", req.lag)),
+                    vruntime=float(snap_before["vruntime"]),
+                    virtual_deadline=float(snap_before["virtual_deadline"]),
+                    lag=float(snap_before["lag"]),
+                    vruntime_after=float(snap_after["vruntime"]),
+                    virtual_deadline_after=float(snap_after["virtual_deadline"]),
+                    lag_after=float(snap_after["lag"]),
+                    avg_vruntime_after=float(snap_after["avg_vruntime"]),
                     avg_vruntime=float(snap_before.get("avg_vruntime", 0.0)),
                     vram_allocated_mb=step_res.vram_allocated_mb,
                     kv_cache_mb=step_res.kv_cache_mb,

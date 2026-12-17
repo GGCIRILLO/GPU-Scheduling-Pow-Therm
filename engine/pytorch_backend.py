@@ -360,6 +360,12 @@ class PyTorchStepBackend(InferenceBackend):
             updated_cache = kv_cache
         return outputs.logits, updated_cache
 
+    def run_step(self, request: InferenceRequest, prefill_chunk_size: int, decode_tokens: int) -> StepResult:
+        try:
+            return super().run_step(request, prefill_chunk_size, decode_tokens)
+        except torch.cuda.OutOfMemoryError as exc:
+            raise MemoryError(f"CUDA OOM: {exc}") from exc
+
     def prefill_chunk(self, request: InferenceRequest, chunk_size: int) -> StepResult:
         """Process one prompt chunk and emit the first token on the final chunk."""
         if self.model is None or self.kv_manager is None:
@@ -456,7 +462,9 @@ class PyTorchStepBackend(InferenceBackend):
                 kv_cache_mb=mem["kv_cache_mb"],
             )
 
-        self.kv_manager.check_budget(to_gen)
+        # Only reserve space for positions that can actually be processed.
+        available = max(0, self._max_seq_len - kv_cache_seq_len(request.kv_cache))
+        self.kv_manager.check_budget(min(to_gen, available))
 
         t0 = time.perf_counter()
         gen_ids: list[int] = []
@@ -464,7 +472,7 @@ class PyTorchStepBackend(InferenceBackend):
         for _ in range(to_gen):
             cur_pos = kv_cache_seq_len(request.kv_cache)
             if cur_pos >= self._max_seq_len:
-                request.eos_reached = True
+                request.context_limit_reached = True
                 break
             last_token = request.generated_token_ids[-1]
             logits, updated_cache = self._forward_tokens([last_token], request.kv_cache, cur_pos)
@@ -538,6 +546,15 @@ class PyTorchStepBackend(InferenceBackend):
     def synchronize(self) -> None:
         if self._device.type == "cuda" and torch.cuda.is_available():
             torch.cuda.synchronize(self._device)
+
+    def reset_memory_peaks(self) -> None:
+        if self._device.type == "cuda":
+            torch.cuda.reset_peak_memory_stats(self._device)
+
+    def allocator_peak_mib(self) -> float | None:
+        if self._device.type == "cuda":
+            return torch.cuda.max_memory_allocated(self._device) / (1024 ** 2)
+        return None
 
     def memory_stats(self) -> dict[str, float]:
         mib = 1024.0 ** 2

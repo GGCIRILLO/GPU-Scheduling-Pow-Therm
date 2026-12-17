@@ -99,6 +99,13 @@ class InferenceBackend(ABC):
     def memory_stats(self) -> dict[str, float]:
         """Return memory snapshot (e.g. vram_allocated_mb, vram_reserved_mb, kv_cache_mb)."""
 
+    def reset_memory_peaks(self) -> None:
+        """Reset optional allocator counters before one measured run."""
+
+    def allocator_peak_mib(self) -> float | None:
+        """Return peak allocator usage including transient allocations when available."""
+        return None
+
     def model_info(self) -> dict[str, Any]:
         """Return metadata describing the loaded model for run manifests."""
         return {"backend": self.backend_name}

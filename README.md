@@ -97,8 +97,8 @@ See [docs/policies.md](docs/policies.md) for mathematical definitions and invari
 
 ## Experimental Methodology & Metrics
 
-- **Thermal Cooldown:** Before each run, `scripts/cooldown.py` waits until GPU temperature stays at or below the target baseline (45 °C) for a stability window.
-- **Identical Seeded Workloads:** Every policy executes the exact same prompt set, lengths, arrival times, and greedy decoding (`do_sample=False`), validated against `model.generate()`.
+- **Thermal Cooldown:** The recorded baseline campaign used a 45 °C ceiling and the stress campaigns used 56 °C, both with a five-second stability window. Compare thermal results within a campaign and report the actual initial temperatures.
+- **Identical Seeded Workloads:** All policies use the same prompts, token budgets, nominal arrivals and greedy decoding. The 540 final runs used saturated admission in arrival order. Only `--real-time-arrivals` enforces scheduled timestamps. Output digests check interleaving parity. CPU tests compare synthetic models to `model.generate()`.
 - **Repetitions & Order Randomization:** At least 5 repetitions per configuration with seeded per-repetition policy order randomization to cancel ambient thermal drift.
 - **High-Frequency Telemetry:** Dedicated background thread polling NVML at ~10 Hz with monotonic timestamps, cross-checking trapezoidal power integration against the NVML cumulative energy counter when available.
 - **Environment Labelling:** Every output CSV and manifest records `env: final|cloud|local`, git commit, config SHA-256 hash, hostname, GPU name, and starting temperature. Final reported numbers come exclusively from the target RTX 4070 machine.
@@ -162,8 +162,10 @@ python -m harness.run --model stress --env final
 ### 5. Analyze Results & Generate Plots
 
 ```bash
-python -m analysis.run --raw-dir results/raw --figures-dir results/figures
+python -m analysis.run --raw-dir results/raw --env final --figures-dir results/figures
 ```
+
+Use `--campaign <campaign_id>` to select an individual campaign when configurations overlap. Keep the campaign index beside the raw manifests. Analysis stops on incomplete comparisons, duplicate trials or inconsistent inputs. If the output directories contain previous results, a fresh matching subdirectory is created under each. See [decisions D8](docs/decisions.md#d8--campaign-integrity-and-measurement-compatibility) for the schema and timing conventions.
 
 ### 6. Optional CUDA C++ Extension Build (M7)
 

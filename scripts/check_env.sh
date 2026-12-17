@@ -218,7 +218,7 @@ for d in tinfo.get("devices", []):
 print("NVML Capabilities:")
 for k in [
     "name", "driver_version", "compute_capability", "total_memory_mib",
-    "power", "energy_counter", "throttle_reasons", "power_limit_control",
+    "power", "energy_counter", "throttle_reasons", "power_limit_w", "power_limit_control",
     "sm_clock", "mem_clock", "utilisation", "temperature",
 ]:
     if k in nvml:

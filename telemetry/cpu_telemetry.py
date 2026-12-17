@@ -33,16 +33,18 @@ _SYS_CPU = Path("/sys/devices/system/cpu")
 
 
 def rapl_available() -> bool:
-    """Return ``True`` if the RAPL ``powercap`` interface exists."""
-    return _SYS_POWERCAP.exists()
+    """True only when at least one energy counter can be read."""
+    return bool(rapl_snapshot())
 
 
 def _rapl_zones() -> dict[str, Path]:
     """Return a mapping of ``{zone_name: energy_uj_path}`` for all RAPL zones."""
     zones: dict[str, Path] = {}
-    if not rapl_available():
+    try:
+        directories = sorted(_SYS_POWERCAP.iterdir())
+    except OSError:
         return zones
-    for zone_dir in sorted(_SYS_POWERCAP.iterdir()):
+    for zone_dir in directories:
         name_file = zone_dir / "name"
         energy_file = zone_dir / "energy_uj"
         if name_file.exists() and energy_file.exists():
@@ -66,7 +68,7 @@ def rapl_snapshot() -> dict[str, tuple[float, float]]:
         try:
             energy_uj = float(path.read_text().strip())
             snapshot[name] = (energy_uj, t)
-        except OSError:
+        except (OSError, ValueError):
             pass
     return snapshot
 
@@ -80,7 +82,7 @@ def rapl_delta(
     If *after* is ``None``, a new snapshot is taken immediately.
 
     Returns ``{zone_name: energy_j}`` for zones present in both snapshots.
-    Handles counter wrap-around (Linux RAPL counters wrap at ``max_energy_uj``).
+    Handles counter wrap-around (Linux RAPL counters wrap at ``max_energy_range_uj``).
     """
     if after is None:
         after = rapl_snapshot()
@@ -94,20 +96,14 @@ def rapl_delta(
 
         delta_uj = e1 - e0
         if delta_uj < 0:
-            # Counter wrapped; read max_energy_uj for the zone
-            zone_dirs = [
-                d for d in _SYS_POWERCAP.iterdir()
-                if (d / "name").exists() and (d / "name").read_text().strip() == name
-            ]
-            max_uj = 0.0
-            if zone_dirs:
-                max_file = zone_dirs[0] / "max_energy_uj"
-                if max_file.exists():
-                    try:
-                        max_uj = float(max_file.read_text().strip())
-                    except OSError:
-                        pass
-            delta_uj += max_uj
+            # RAPL exposes the counter range in microjoules.
+            try:
+                zone = _rapl_zones()[name].parent
+                delta_uj += float((zone / "max_energy_range_uj").read_text())
+            except (KeyError, OSError, ValueError):
+                continue
+            if delta_uj < 0:
+                continue
 
         result[name] = delta_uj / 1e6  # µJ → J
     return result
@@ -215,6 +211,7 @@ def cpu_telemetry_summary() -> dict:
     Keys: ``rapl_available``, ``cpu_temp_c``, ``cpu_governors``.
     """
     return {
+        "rapl_present": _SYS_POWERCAP.exists(),
         "rapl_available": rapl_available(),
         "cpu_temp_c": cpu_temperature_c(),
         "cpu_governors": all_governors(),

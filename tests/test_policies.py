@@ -218,3 +218,19 @@ def test_decision_log_csv_roundtrip(tmp_path):
     assert rows[0]["request_id"] == "req_0"
     assert rows[0]["phase"] == "prefill"
     assert math.isclose(float(rows[0]["lag"]), -3.0, abs_tol=1e-6)
+
+
+def test_eevdf_logs_coherent_before_and_after_state(tmp_path):
+    backend = MockInferenceBackend()
+    policy = EEVDFPolicy(min_granularity_tokens=4)
+    result = Dispatcher(backend, policy).run([_make_req("a", slice_tokens=1), _make_req("b")])
+    path = write_decisions_csv(result.decisions, tmp_path / "decisions.csv")
+    _, rows = load_decisions_csv(path)
+    first = rows[0]
+    assert float(first["lag"]) == float(first["vruntime"]) == 0
+    assert float(first["virtual_deadline"]) == 4 * policy.base_weight
+    assert float(first["lag_after"]) < 0
+    assert float(first["avg_vruntime_after"]) == float(rows[1]["avg_vruntime"])
+    assert all(float(row["lag"]) >= -1e-6 for row in rows)
+    with pytest.raises(FileExistsError):
+        write_decisions_csv(result.decisions, path)

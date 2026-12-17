@@ -171,3 +171,36 @@ def test_dispatcher_with_mock_backend_tracks_preemptions_and_metrics():
     assert result.total_preemptions > 0
     assert len(result.decisions) == result.total_steps
     assert backend.memory_stats()["active_kv_requests"] == 0.0
+
+
+def test_context_limit_is_not_eos():
+    backend = PyTorchStepBackend(device="cpu", ignore_eos=True)
+    backend.load_model(_synthetic_cfg(arch="qwen2", max_seq_len=4))
+    req = InferenceRequest("limited", "", prompt_token_ids=[2, 3, 4], max_new_tokens=8)
+    backend.run_step(req, 3, 8)
+    result = backend.run_step(req, 3, 8)
+    assert result.completed and req.context_limit_reached and not req.eos_reached
+    assert req.remaining_decode_tokens == 0
+    backend.free_kv_cache(req)
+
+
+def test_cuda_oom_releases_request_and_continues(monkeypatch):
+    import torch
+    from scheduler import FIFOPolicy
+
+    backend = PyTorchStepBackend(device="cpu", ignore_eos=True)
+    backend.load_model(_synthetic_cfg(arch="qwen2"))
+    original = backend._forward_tokens
+
+    def fail_once(*args):
+        monkeypatch.setattr(backend, "_forward_tokens", original)
+        raise torch.cuda.OutOfMemoryError("simulated")
+
+    monkeypatch.setattr(backend, "_forward_tokens", fail_once)
+    requests = [InferenceRequest(str(i), "", prompt_token_ids=[4, 5], max_new_tokens=2)
+                for i in range(2)]
+    result = Dispatcher(backend, FIFOPolicy()).run(requests)
+    assert result.failed_requests == 1
+    assert "CUDA OOM" in requests[0].error
+    assert requests[1].state == RequestState.COMPLETED
+    assert backend.kv_manager.active_requests == 0

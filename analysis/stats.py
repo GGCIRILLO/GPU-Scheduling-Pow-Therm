@@ -66,6 +66,31 @@ def mean_std_ci95(values: Sequence[float]) -> tuple[int, float, float, float, fl
     return n, mean, std, half, mean - half, mean + half
 
 
+def _validate_comparisons(df: pd.DataFrame) -> None:
+    """Never collapse distinct trials or compare runs with changed inputs."""
+    if df.duplicated(PAIR_COLS + ["policy"]).any():
+        raise ValueError("Duplicate policy/repetition. Select a single --campaign.")
+    if "run_complete" in df and not df["run_complete"].all():
+        raise ValueError("Incomplete run in comparison")
+    keys = PAIR_COLS[:-1]
+    identity = ["expected_policies", "git_revision", "ignore_eos", "campaign_id", "seed",
+                "config_hash", "workload_spec_sha256",
+                "model_id", "dtype", "backend", "gpu_name", "real_time_arrivals"]
+    cols = [c for c in identity if c in df]
+    if cols and df.groupby(keys, dropna=False)[cols].nunique(dropna=False).gt(1).any().any():
+        raise ValueError("Incompatible runs in one configuration. Select a single --campaign.")
+    if "expected_policies" in df:
+        for _, group in df.groupby(PAIR_COLS, dropna=False):
+            expected = group["expected_policies"].iloc[0]
+            if pd.notna(expected) and expected != ",".join(sorted(group["policy"])):
+                raise ValueError("Missing or unexpected policy in comparison")
+    if "output_parity_sha256" in df:
+        hashes = df["output_parity_sha256"]
+        if (hashes.fillna("").eq("").any()
+                or df.groupby(PAIR_COLS, dropna=False)["output_parity_sha256"].nunique().gt(1).any()):
+            raise ValueError("Missing or unequal output hashes")
+
+
 def aggregate_by_config(
     metrics_df: pd.DataFrame,
     metrics: Sequence[str] | None = None,
@@ -74,6 +99,7 @@ def aggregate_by_config(
     if metrics_df.empty:
         return pd.DataFrame()
 
+    _validate_comparisons(metrics_df)
     cols = [m for m in (metrics or HEADLINE_METRICS) if m in metrics_df.columns]
     rows: list[dict] = []
 
@@ -106,26 +132,27 @@ def paired_comparison_vs_fifo(
     if metrics_df.empty:
         return pd.DataFrame()
 
+    _validate_comparisons(metrics_df)
     cols = [m for m in (metrics or HEADLINE_METRICS) if m in metrics_df.columns]
     base_df = metrics_df[metrics_df["policy"] == baseline_policy].copy()
     if base_df.empty:
         return pd.DataFrame()
 
     # Keep the latest run if duplicate repetition rows exist in an append-only raw dir
-    base_df = base_df.drop_duplicates(subset=PAIR_COLS, keep="last")
     other_policies = [p for p in sorted(metrics_df["policy"].unique()) if p != baseline_policy]
 
     rows: list[dict] = []
     cfg_cols = ["env", "model_profile", "workload_profile", "concurrency"]
 
     for pol in other_policies:
-        pol_df = metrics_df[metrics_df["policy"] == pol].drop_duplicates(subset=PAIR_COLS, keep="last")
+        pol_df = metrics_df[metrics_df["policy"] == pol]
         merged = pd.merge(
             pol_df,
             base_df,
             on=PAIR_COLS,
             suffixes=("_pol", "_base"),
             how="inner",
+            validate="one_to_one",
         )
         if merged.empty:
             continue
@@ -196,14 +223,24 @@ def paired_comparison_vs_fifo(
 
 def verify_cross_policy_parity(bundles: Sequence[RunBundle]) -> pd.DataFrame:
     """Audit that all policies in each matched cell produced identical output SHA-256 digests."""
-    by_cell: dict[tuple, dict[str, str]] = {}
+    by_cell: dict[tuple, list[RunBundle]] = {}
     for b in bundles:
         key = (b.env, b.model_profile, b.workload_profile, b.concurrency, b.repetition)
-        by_cell.setdefault(key, {})[b.policy] = b.output_parity_sha256
+        by_cell.setdefault(key, []).append(b)
 
     rows: list[dict] = []
-    for key, pol_map in sorted(by_cell.items()):
-        unique = {h for h in pol_map.values() if h}
+    for key, group in sorted(by_cell.items()):
+        policies = {b.policy for b in group}
+        expected = set(group[0].expected_policies or ("fifo", "rr", "cfs", "eevdf"))
+        unique = {b.output_parity_sha256 for b in group if b.output_parity_sha256}
+        comparable = (
+            len(group) == len(policies) and policies == expected and len(expected) >= 2
+            and all(b.complete and b.output_parity_sha256 for b in group)
+            and len({b.campaign_id for b in group}) == 1
+            and len({b.manifest.get("seed") for b in group}) == 1
+            and len({b.manifest.get("workload_spec_sha256") for b in group}) == 1
+            and len({b.manifest.get("metadata", {}).get("config_hash") for b in group}) == 1
+        )
         rows.append(
             {
                 "env": key[0],
@@ -211,10 +248,10 @@ def verify_cross_policy_parity(bundles: Sequence[RunBundle]) -> pd.DataFrame:
                 "workload_profile": key[2],
                 "concurrency": key[3],
                 "repetition": key[4],
-                "n_policies": len(pol_map),
-                "parity_ok": len(unique) <= 1,
+                "n_policies": len(policies),
+                "parity_ok": comparable and len(unique) == 1,
                 "unique_hashes": len(unique),
-                "policies": ",".join(sorted(pol_map.keys())),
+                "policies": ",".join(sorted(policies)),
             }
         )
     return pd.DataFrame(rows)

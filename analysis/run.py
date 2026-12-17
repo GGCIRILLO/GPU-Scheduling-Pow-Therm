@@ -15,6 +15,7 @@ from __future__ import annotations
 import argparse
 import math
 import sys
+import uuid
 from pathlib import Path
 from typing import Any
 
@@ -42,7 +43,7 @@ from analysis.stats import (
 from analysis.style import ordered_policies, policy_label
 
 
-def _fmt_ci(mean: float, half: float, fmt: str = ".2f") -> str:
+def _fmt_ci(mean: float, half: float | None, fmt: str = ".2f") -> str:
     if mean is None or math.isnan(float(mean)):
         return "N/A"
     if half is None or math.isnan(float(half)):
@@ -55,6 +56,7 @@ def write_markdown_summary(
     paired_df: pd.DataFrame,
     parity_df: pd.DataFrame,
     out_path: Path,
+    metrics_df: pd.DataFrame | None = None,
 ) -> Path:
     """Write a human-readable Markdown summary table across all analyzed configurations."""
     lines = [
@@ -65,6 +67,27 @@ def write_markdown_summary(
         f"(all ok: `{bool(parity_df['parity_ok'].all()) if not parity_df.empty else True}`)",
         "",
     ]
+
+    if metrics_df is not None:
+        lines += [
+            "TTFT and latency start at admission. Arrival-based p95 values are available in "
+            "the per-run CSV when arrivals were enforced or all requests arrived at zero.",
+            "",
+            "## Energy cross-check and initial temperature",
+            "",
+            "| Environment | Model | Runs | Start (°C) | Integrated (J) | NVML (J) | Mean symmetric gap (%) | Above 5% / valid |",
+            "| :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: |",
+        ]
+        for (env, model), group in metrics_df.groupby(["env", "model_profile"]):
+            matched = group.dropna(subset=["total_energy_j", "nvml_energy_j", "energy_crosscheck_delta_pct"])
+            gap = matched["energy_crosscheck_delta_pct"]
+            lines.append(
+                f"| {env} | {model} | {len(group)} | {_fmt_ci(group['start_temp_c'].mean(), None)} "
+                f"| {_fmt_ci(matched['total_energy_j'].mean(), None)} "
+                f"| {_fmt_ci(matched['nvml_energy_j'].mean(), None)} "
+                f"| {_fmt_ci(gap.mean(), None)} | {int((gap > 5).sum())} / {len(gap)} |"
+            )
+        lines += ["", "Energy means use runs with both readings and include all selected workloads.", ""]
 
     if not agg_df.empty:
         cfg_cols = ["env", "model_profile", "workload_profile", "concurrency"]
@@ -126,13 +149,12 @@ def run_analysis(
     model_profile: str | None = None,
     workload_profile: str | None = None,
     concurrency: int | None = None,
+    campaign_id: str | None = None,
 ) -> dict[str, Any]:
     """Run full M6 analysis pipeline and regenerate tables & figures."""
     raw_path = Path(raw_dir)
     fig_path = Path(figures_dir)
     sum_path = Path(summary_dir) if summary_dir is not None else (fig_path.parent / "summary")
-    fig_path.mkdir(parents=True, exist_ok=True)
-    sum_path.mkdir(parents=True, exist_ok=True)
 
     bundles = load_raw_directory(
         raw_path,
@@ -140,21 +162,39 @@ def run_analysis(
         model_profile=model_profile,
         workload_profile=workload_profile,
         concurrency=concurrency,
+        campaign_id=campaign_id,
     )
+    if not bundles and campaign_id is not None:
+        raise ValueError(f"No matching runs for campaign {campaign_id}")
     if not bundles:
         print(f"No matching runs found in {raw_path}.")
         return {"n_runs": 0, "figures": []}
 
+    parity_df = verify_cross_policy_parity(bundles)
+    invalid = parity_df[~parity_df["parity_ok"]]
+    if not invalid.empty:
+        raise ValueError("Incomplete, duplicate, incompatible or unequal runs. "
+                         "Check the campaign index or select --campaign.\n" + invalid.to_string(index=False))
     metrics_df = build_metrics_table(bundles)
     agg_df = aggregate_by_config(metrics_df)
     paired_df = paired_comparison_vs_fifo(metrics_df)
-    parity_df = verify_cross_policy_parity(bundles)
+
+    for target in (fig_path, sum_path):
+        if target.resolve().is_relative_to(raw_path.resolve()):
+            raise ValueError("Analysis output must be outside the raw directory")
+    # Keep previously published tables and figures immutable on subsequent invocations.
+    if any(path.is_dir() and any(path.iterdir()) for path in (fig_path, sum_path)):
+        suffix = f"analysis_{uuid.uuid4().hex[:12]}"
+        fig_path /= suffix
+        sum_path /= suffix
+    fig_path.mkdir(parents=True, exist_ok=True)
+    sum_path.mkdir(parents=True, exist_ok=True)
 
     metrics_df.to_csv(sum_path / "per_run_metrics.csv", index=False)
     agg_df.to_csv(sum_path / "summary_by_config.csv", index=False)
     paired_df.to_csv(sum_path / "paired_vs_fifo.csv", index=False)
     parity_df.to_csv(sum_path / "parity_audit.csv", index=False)
-    md_path = write_markdown_summary(agg_df, paired_df, parity_df, sum_path / "analysis_summary.md")
+    md_path = write_markdown_summary(agg_df, paired_df, parity_df, sum_path / "analysis_summary.md", metrics_df)
 
     # Generate all 6 figures per (env, model_profile, workload_profile, concurrency) slice
     generated_figs: list[str] = []
@@ -215,6 +255,7 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--figures-dir", default=str(_REPO_ROOT / "results" / "figures"))
     parser.add_argument("--summary-dir", default=None)
     parser.add_argument("--env", default=None, choices=["local", "cloud", "final"])
+    parser.add_argument("--campaign", help="Select one campaign_id from campaign_*.json")
     parser.add_argument("--model", default=None, help="Filter by model_profile")
     parser.add_argument("--workload", default=None, help="Filter by workload_profile")
     parser.add_argument("--concurrency", type=int, default=None, help="Filter by concurrency")
@@ -228,6 +269,7 @@ def main(argv: list[str] | None = None) -> None:
         model_profile=args.model,
         workload_profile=args.workload,
         concurrency=args.concurrency,
+        campaign_id=args.campaign,
     )
 
 

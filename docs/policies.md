@@ -12,7 +12,7 @@ Every policy implements `scheduler/base.py::SchedulingPolicy`:
 - `on_step_done(request, tokens_run, phase)` — update policy state after GPU-synchronized step completion
 - `on_complete(request)` — release scheduler state when a request finishes or fails
 
-**Synchronization parity across policies:** Even though FIFO never preempts, it executes in steps of the same decode granularity (`step_tokens = 16`, configurable) and prefill chunk size (`prefill_chunk_size = 256`) as preemptive policies. This ensures `torch.cuda.synchronize()` barrier frequency is identical across FIFO, RR, CFS, and EEVDF, isolating scheduling order from synchronization overhead.
+Each PyTorch step synchronizes on CUDA. The final campaigns used prefill chunks of up to 256 tokens. FIFO and RR used 16-token decode turns, CFS-like used 8, and EEVDF used request slices of 8, 16 or 32. The number of synchronization points therefore depends on the policy and workload. Model `decode_step_tokens` supplies the FIFO/RR fallback when the scheduler has no explicit quantum. EEVDF applies its configured minimum to both the deadline and the decode quantum.
 
 ---
 
@@ -84,3 +84,5 @@ $$
 ## 4. Decision Logging (`scheduler/decision_log.py`)
 
 Every scheduling step appends a row to `results/raw/decisions_<run_id>.csv` recording monotonic timestamp (`t_ns`), relative run time (`rel_t_s`), `step_idx`, `policy`, `request_id`, `phase`, `quantum_tokens`, `tokens_processed`, `tokens_generated`, GPU-synchronized `step_elapsed_s`, `queue_len`, `vruntime`, `virtual_deadline`, `lag`, `avg_vruntime`, `vram_allocated_mb`, `kv_cache_mb`, `preempted_prev`, and `completed`.
+
+For manifest schema 1.1 the four scheduling fields refer to the instant of selection. Their `_after` counterparts refer to the state after accounting for the step, before removal of a completed request. CFS-like stores its minimum in the average field. In schema 1.0, only `avg_vruntime` is pre-step. The other three fields refer to the state after the step. A negative historical lag alone cannot establish that an ineligible request was selected.

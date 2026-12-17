@@ -79,3 +79,15 @@ This document records major technical and methodological decisions per `AGENTS.m
   - `long` (64 prompts, 512–887 tokens, median 650): `abisee/cnn_dailymail` (`3.0.0/test`, Apache-2.0, news summarization)
   - `xlong` (64 prompts, 902–1372 tokens, median 1053): `abisee/cnn_dailymail` (`3.0.0/test`, Apache-2.0, long-article VRAM stress)
 - **Rationale:** Eliminates prompt repetition up to `num_requests = 64` per bucket (avoiding small-sample natural-EOS bias), replaces self-referential prompts with standard real-world NLP/serving corpora with row-level provenance (`source_dataset`, `source_row_idx`), adds `xlong` prompts (`vram_stress` workload profile) capable of pushing `Qwen/Qwen3-4B-Instruct-2507` close to the RTX 4070's 12 GB VRAM limit, and keeps SSH execution offline-safe by freezing the sampled JSON in the repository.
+
+---
+
+## D8 — Campaign integrity and measurement compatibility
+
+**2026-12-17.** Preserve the published schema 1.0 artifacts and their metric definitions. The original 540 final runs used closed-loop admission, fixed seed 42, and distinct cooldown ceilings of 45 °C for baseline and 56 °C for stress. Nominal staggered arrivals affected order only. The prefill service cost of 0.25 is a virtual accounting assumption. The four schedulers can take different numbers of steps.
+
+- New schema 1.1 manifests identify their campaign and record run options, cooldown ceiling, process probe status, enforced power limit when readable and separate CUDA allocator peaks. Unknown write privileges remain unset. Final runs require verified cooldown and CUDA. Synthetic and mock experiments belong in temporary directories.
+- The analysis loader recovers schema 1.0 membership from campaign indexes. Comparisons require one complete observation per expected policy and repetition, matching workload, seed, configuration, model and output digests. Select overlapping campaigns separately. A failed or context-limited run stays on disk for diagnosis. Comparative reporting stops before writing any tables on invalid inputs.
+- The original TTFT and latency use admission time. Additional arrival-based p95 metrics subtract scheduled arrivals only for enforced arrivals or all-zero timestamps. The active clock range uses positive SM clock and GPU utilization samples. Neither clock range establishes throttling by itself. The original VRAM peak samples step boundaries. CUDA allocator peaks include temporary allocations and are unavailable for historical runs.
+- Energy continues to use trapezoidal integration. New summaries also expose cumulative NVML energy and the symmetric gap, with the original 5% warning threshold. No correction factor is applied. Polling at 10 Hz can return repeated sensor values.
+- See [decision logs](policies.md#4-decision-logging-schedulerdecision_logpy) for the historical EEVDF timestamp convention. Future changes to logging and accounting overhead warrant fresh controls within each new benchmark campaign.

@@ -39,6 +39,7 @@ class InferenceRequest:
     generated_token_ids: list[int] = field(default_factory=list)
     kv_cache: Any = None
     eos_reached: bool = False
+    context_limit_reached: bool = False
     output_text: str = ""
     error: str | None = None
 
@@ -85,7 +86,7 @@ class InferenceRequest:
 
     @property
     def remaining_decode_tokens(self) -> int:
-        if self.eos_reached:
+        if self.eos_reached or self.context_limit_reached:
             return 0
         return max(0, self.max_new_tokens - self.num_generated)
 
@@ -161,6 +162,7 @@ class InferenceRequest:
             "max_new_tokens": self.max_new_tokens,
             "generated_tokens": self.num_generated,
             "eos_reached": self.eos_reached,
+            "context_limit_reached": self.context_limit_reached,
             "enqueued_at_s": self.enqueued_at_s,
             "first_step_at_s": self.first_step_at_s,
             "first_token_at_s": self.first_token_at_s,

@@ -93,7 +93,12 @@ def test_analysis_cli_cpu_only_graceful_skip_of_gpu_plots(tmp_path):
     assert len(res["figures"]) == 2
     assert (sum_dir / "summary_by_config.csv").is_file()
     assert (sum_dir / "paired_vs_fifo.csv").is_file()
-    assert (sum_dir / "analysis_summary.md").is_file()
+    summary = sum_dir / "analysis_summary.md"
+    assert summary.is_file()
+    before = summary.read_bytes()
+    again = run_analysis(raw_dir=raw_dir, figures_dir=fig_dir, summary_dir=sum_dir)
+    assert Path(again["summary_md"]).parent != sum_dir
+    assert summary.read_bytes() == before
 
 
 def test_analysis_cli_generates_all_6_figures_with_gpu_telemetry(tmp_path):

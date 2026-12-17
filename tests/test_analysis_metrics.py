@@ -107,6 +107,8 @@ def test_compute_run_metrics_synthetic_gpu_trace():
     assert m["temp_rise_c"] == pytest.approx(19.0)
     assert m["sw_power_cap_s"] == pytest.approx(1.0)
     assert m["sm_clock_drop_mhz"] == pytest.approx(150.0)
+    tel_df.loc[0, ["sm_clock_mhz", "util_gpu"]] = [210, 0]
+    assert compute_run_metrics(bundle)["active_sm_clock_drop_mhz"] == pytest.approx(100.0)
     assert m["jain_throughput"] == pytest.approx(1.0)
     assert m["jain_slowdown"] == pytest.approx(1.0)
     assert m["cpu_rapl_total_j"] == pytest.approx(42.5)

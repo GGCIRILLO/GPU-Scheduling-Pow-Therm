@@ -21,7 +21,7 @@ def write_decisions_csv(
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
 
-    with path.open("w", newline="", encoding="utf-8") as f:
+    with path.open("x", newline="", encoding="utf-8") as f:
         if metadata:
             for k, v in metadata.items():
                 f.write(f"# {k}: {v}\n")
@@ -51,6 +51,10 @@ def write_decisions_csv(
                     f"{d.kv_cache_mb:.3f}",
                     int(d.preempted_prev),
                     int(d.completed),
+                    f"{d.vruntime_after:.6f}",
+                    f"{d.virtual_deadline_after:.6f}",
+                    f"{d.lag_after:.6f}",
+                    f"{d.avg_vruntime_after:.6f}",
                 ]
             )
     return path

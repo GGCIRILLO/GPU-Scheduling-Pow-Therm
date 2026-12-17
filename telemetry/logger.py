@@ -88,7 +88,8 @@ class DeviceCapabilities:
     power: bool = False
     energy_counter: bool = False
     throttle_reasons: bool = False
-    power_limit_control: bool = False
+    power_limit_w: float | None = None
+    power_limit_control: bool | None = None  # Write access untested. Never probe by writing.
     sm_clock: bool = False
     mem_clock: bool = False
     utilisation: bool = False
@@ -158,8 +159,7 @@ class DeviceCapabilities:
                 pass
 
             try:
-                _pynvml.nvmlDeviceGetEnforcedPowerLimit(handle)
-                caps.power_limit_control = True
+                caps.power_limit_w = _pynvml.nvmlDeviceGetEnforcedPowerLimit(handle) / 1000.0
             except Exception:
                 pass
 
@@ -218,9 +218,10 @@ class NvmlLogger:
         slightly lower due to OS scheduling jitter.
     """
 
-    def __init__(self, device_id: int = 0, rate_hz: float = 10.0) -> None:
+    def __init__(self, device_id: int = 0, rate_hz: float = 10.0, log_throttle_reasons: bool = True) -> None:
         self.device_id = device_id
         self.rate_hz = rate_hz
+        self.log_throttle_reasons = log_throttle_reasons
         self._interval = 1.0 / rate_hz
 
         self._samples: list[Sample] = []
@@ -281,7 +282,7 @@ class NvmlLogger:
 
         samples = self.get_samples()
 
-        with path.open("w", newline="", encoding="utf-8") as f:
+        with path.open("x", newline="", encoding="utf-8") as f:
             # --- metadata comment lines ---
             f.write(f"# gpu_name: {self.caps.name}\n")
             f.write(f"# driver_version: {self.caps.driver_version}\n")
@@ -424,7 +425,7 @@ class NvmlLogger:
             except Exception:
                 pass
 
-        if self.caps.throttle_reasons:
+        if self.log_throttle_reasons and self.caps.throttle_reasons:
             try:
                 throttle_mask = _pynvml.nvmlDeviceGetCurrentClocksThrottleReasons(handle)
             except Exception:

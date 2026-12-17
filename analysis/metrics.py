@@ -113,6 +113,13 @@ def compute_run_metrics(bundle: RunBundle) -> dict[str, Any]:
         mean_sm_clk = min_sm_clk = max_sm_clk = sm_clk_drop = float("nan")
 
     # Token & makespan performance metrics
+    active_clock_drop = float("nan")
+    if {"sm_clock_mhz", "util_gpu"}.issubset(tel_df):
+        clocks = pd.to_numeric(tel_df["sm_clock_mhz"], errors="coerce")
+        active = clocks[(clocks > 0) & (pd.to_numeric(tel_df["util_gpu"], errors="coerce") > 0)]
+        if len(active) >= 2:
+            active_clock_drop = float(active.max() - active.min())
+
     makespan_s = float(disp.get("makespan_s", float("nan")))
     if not req_df.empty:
         ok_df = req_df[req_df["state"] == "completed"] if "state" in req_df.columns else req_df
@@ -126,6 +133,14 @@ def compute_run_metrics(bundle: RunBundle) -> dict[str, Any]:
         total_gen_tokens = int(disp.get("total_generated_tokens", 0))
         n_completed = int(man.get("num_requests", 0)) - int(disp.get("failed_requests", 0))
         n_failed = int(disp.get("failed_requests", 0))
+
+    # Nominal timestamps in a saturated, staggered workload were not enforced.
+    arrival_ttft = arrival_latency = float("nan")
+    if not ok_df.empty and {"arrival_time_s", "first_token_at_s", "completed_at_s"}.issubset(ok_df):
+        arrivals = ok_df["arrival_time_s"]
+        if man.get("real_time_arrivals") or arrivals.eq(0).all():
+            arrival_ttft = _safe_quantile(ok_df["first_token_at_s"] - arrivals, 0.95)
+            arrival_latency = _safe_quantile(ok_df["completed_at_s"] - arrivals, 0.95)
 
     total_tokens = total_prompt_tokens + total_gen_tokens
     gen_throughput = (total_gen_tokens / makespan_s) if (makespan_s and makespan_s > 0) else float("nan")
@@ -176,9 +191,23 @@ def compute_run_metrics(bundle: RunBundle) -> dict[str, Any]:
         lat_mean = lat_p50 = lat_p95 = lat_p99 = float("nan")
         tpot_mean = nt_mean = nt_p95 = jain_tp = jain_slowdown = float("nan")
 
-    return {
+    record = {
         # Identifiers
         "run_id": bundle.run_id,
+        "campaign_id": bundle.campaign_id,
+        "expected_policies": ",".join(sorted(bundle.expected_policies)) or None,
+        "ignore_eos": man.get("run_options", {}).get("ignore_eos"),
+        "git_revision": str(man.get("metadata", {}).get("git_commit", "")).removesuffix("-dirty"),
+        "config_hash": man.get("metadata", {}).get("config_hash"),
+        "workload_spec_sha256": man.get("workload_spec_sha256"),
+        "dtype": man.get("model_info", {}).get("dtype"),
+        "backend": man.get("model_info", {}).get("backend"),
+        "real_time_arrivals": man.get("real_time_arrivals"),
+        "run_complete": bundle.complete,
+        "arrival_ttft_p95_s": arrival_ttft,
+        "arrival_latency_p95_s": arrival_latency,
+        "active_sm_clock_drop_mhz": active_clock_drop,
+        "allocator_peak_mib": disp.get("allocator_peak_mib"),
         "env": bundle.env,
         "model_profile": bundle.model_profile,
         "model_id": man.get("model_info", {}).get("model_id", "unknown"),
@@ -241,6 +270,11 @@ def compute_run_metrics(bundle: RunBundle) -> dict[str, Any]:
         "completed_requests": n_completed,
         "failed_requests": n_failed,
     }
+    if man.get("throttle_logging") is False or man.get("nvml_capabilities", {}).get("throttle_reasons") is False:
+        for name in ("any_throttle_s", "throttle_fraction", "sw_power_cap_s",
+                     "sw_thermal_s", "hw_thermal_s", "hw_slowdown_s"):
+            record[name] = float("nan")
+    return record
 
 
 def build_metrics_table(bundles: Sequence[RunBundle]) -> pd.DataFrame:
