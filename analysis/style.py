@@ -6,16 +6,19 @@ meaning rather than arbitrary draw order.
 """
 from __future__ import annotations
 
+from typing import Any
+
 import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
-POLICY_ORDER: list[str] = ["fifo", "rr", "cfs", "eevdf"]
+POLICY_ORDER: list[str] = ["fifo", "rr", "ps_rr", "cfs", "eevdf"]
 
 POLICY_LABELS: dict[str, str] = {
     "fifo": "FIFO",
     "rr": "Round Robin",
+    "ps_rr": "PS-RR",
     "cfs": "CFS-like",
     "eevdf": "EEVDF",
 }
@@ -24,6 +27,7 @@ POLICY_LABELS: dict[str, str] = {
 POLICY_COLORS: dict[str, str] = {
     "fifo": "#0072B2",   # blue
     "rr": "#E69F00",     # orange
+    "ps_rr": "#CC79A7",  # reddish purple
     "cfs": "#009E73",    # bluish green
     "eevdf": "#D55E00",  # vermilion
 }
@@ -31,13 +35,15 @@ POLICY_COLORS: dict[str, str] = {
 POLICY_MARKERS: dict[str, str] = {
     "fifo": "o",
     "rr": "s",
+    "ps_rr": "P",
     "cfs": "^",
     "eevdf": "D",
 }
 
-POLICY_LINESTYLES: dict[str, str] = {
+POLICY_LINESTYLES: dict[str, Any] = {
     "fifo": "-",
     "rr": "--",
+    "ps_rr": (0, (5, 1, 1, 1)),
     "cfs": "-.",
     "eevdf": ":",
 }
@@ -80,7 +86,7 @@ def policy_marker(policy: str) -> str:
     return POLICY_MARKERS.get(policy, "o")
 
 
-def policy_linestyle(policy: str) -> str:
+def policy_linestyle(policy: str) -> Any:
     return POLICY_LINESTYLES.get(policy, "-")
 
 

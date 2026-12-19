@@ -35,6 +35,14 @@ from analysis.plots import (
     plot_scheduling_gantt,
     plot_throttling_and_clocks,
 )
+from analysis.ps_rr_plots import (
+    plot_mixed_short_long_breakdown,
+    plot_peak_power_vs_concurrency,
+    plot_peak_power_vs_ttft_pareto,
+    plot_power_dynamics_summary,
+    plot_ps_rr_scheduling_behavior,
+    plot_synchronized_power_density_timeline,
+)
 from analysis.stats import (
     aggregate_by_config,
     paired_comparison_vs_fifo,
@@ -57,6 +65,7 @@ def write_markdown_summary(
     parity_df: pd.DataFrame,
     out_path: Path,
     metrics_df: pd.DataFrame | None = None,
+    paired_vs_rr_df: pd.DataFrame | None = None,
 ) -> Path:
     """Write a human-readable Markdown summary table across all analyzed configurations."""
     lines = [
@@ -136,6 +145,35 @@ def write_markdown_summary(
                 )
             lines.append("")
 
+    if paired_vs_rr_df is not None and not paired_vs_rr_df.empty:
+        lines += ["## Paired Comparisons vs. Round Robin (PS-RR & Key Metrics)", ""]
+        rr_key_metrics = {
+            "peak_power_w",
+            "power_p95_w",
+            "total_energy_j",
+            "makespan_s",
+            "ttft_p95_s",
+            "latency_p95_s",
+            "jain_throughput",
+            "max_consec_prefill_ms",
+        }
+        sub_rr = paired_vs_rr_df[paired_vs_rr_df["metric"].isin(rr_key_metrics)]
+        if not sub_rr.empty:
+            lines += [
+                "| Model | Workload | C | Policy | Metric | % vs RR | Mean Diff | Paired t p-val | Wilcoxon p-val |",
+                "| :--- | :--- | -: | :--- | :--- | -: | -: | -: | -: |",
+            ]
+            for _, r in sub_rr.iterrows():
+                pct = f"{r['pct_change_vs_baseline']:+.2f}%" if pd.notna(r["pct_change_vs_baseline"]) else "N/A"
+                diff = f"{r['mean_diff']:+.3f}" if pd.notna(r["mean_diff"]) else "N/A"
+                pt = f"{r['p_ttest']:.4f}" if pd.notna(r["p_ttest"]) else "N/A"
+                pw = f"{r['p_wilcoxon']:.4f}" if pd.notna(r["p_wilcoxon"]) else "N/A"
+                lines.append(
+                    f"| {r['model_profile']} | {r['workload_profile']} | {int(r['concurrency'])} "
+                    f"| {policy_label(str(r['policy']))} | `{r['metric']}` | {pct} | {diff} | {pt} | {pw} |"
+                )
+            lines.append("")
+
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
     return out_path
@@ -177,7 +215,8 @@ def run_analysis(
                          "Check the campaign index or select --campaign.\n" + invalid.to_string(index=False))
     metrics_df = build_metrics_table(bundles)
     agg_df = aggregate_by_config(metrics_df)
-    paired_df = paired_comparison_vs_fifo(metrics_df)
+    paired_df = paired_comparison_vs_fifo(metrics_df, baseline_policy="fifo")
+    paired_rr_df = paired_comparison_vs_fifo(metrics_df, baseline_policy="rr")
 
     for target in (fig_path, sum_path):
         if target.resolve().is_relative_to(raw_path.resolve()):
@@ -193,10 +232,20 @@ def run_analysis(
     metrics_df.to_csv(sum_path / "per_run_metrics.csv", index=False)
     agg_df.to_csv(sum_path / "summary_by_config.csv", index=False)
     paired_df.to_csv(sum_path / "paired_vs_fifo.csv", index=False)
+    if not paired_rr_df.empty:
+        paired_rr_df.to_csv(sum_path / "paired_vs_rr.csv", index=False)
     parity_df.to_csv(sum_path / "parity_audit.csv", index=False)
-    md_path = write_markdown_summary(agg_df, paired_df, parity_df, sum_path / "analysis_summary.md", metrics_df)
+    md_path = write_markdown_summary(
+        agg_df,
+        paired_df,
+        parity_df,
+        sum_path / "analysis_summary.md",
+        metrics_df,
+        paired_vs_rr_df=paired_rr_df,
+    )
 
-    # Generate all 6 figures per (env, model_profile, workload_profile, concurrency) slice
+    # Generate all 6 core RQ1-RQ4 figures per slice; add PS-RR comparative figures (B-G) when ps_rr is present
+    has_ps_rr = "ps_rr" in set(metrics_df["policy"].unique())
     generated_figs: list[str] = []
     by_slice: dict[tuple[str, str, str, int], list[RunBundle]] = {}
     for b in bundles:
@@ -232,9 +281,53 @@ def run_analysis(
                 slice_bundles, fig_path / f"{tag}_scheduling_gantt.png", title_suffix=title_suffix
             ),
         ]
+        if has_ps_rr:
+            fig_calls.extend(
+                [
+                    plot_synchronized_power_density_timeline(
+                        slice_bundles, fig_path / f"{tag}_sync_power_density.png", title_suffix=title_suffix
+                    ),
+                    plot_peak_power_vs_ttft_pareto(
+                        sub_agg, fig_path / f"{tag}_peak_power_ttft_pareto.png", title_suffix=title_suffix
+                    ),
+                    plot_power_dynamics_summary(
+                        sub_agg, fig_path / f"{tag}_power_dynamics.png", title_suffix=title_suffix
+                    ),
+                ]
+            )
+            if s_wl == "mixed_short_long":
+                fig_calls.append(
+                    plot_mixed_short_long_breakdown(
+                        slice_bundles, fig_path / f"{tag}_short_long_breakdown.png", title_suffix=title_suffix
+                    )
+                )
         for p in fig_calls:
             if p is not None:
                 generated_figs.append(str(p))
+
+    # Cross-concurrency PS-RR comparative figures per (env, model_profile, workload_profile)
+    if has_ps_rr:
+        for (s_env, s_model, s_wl), grp_agg in agg_df.groupby(
+            ["env", "model_profile", "workload_profile"], sort=True
+        ):
+            wl_tag = f"{s_env}_{s_model}_{s_wl}"
+            wl_title = f"{s_model} | {s_wl} ({s_env})"
+            p_conc = plot_peak_power_vs_concurrency(
+                grp_agg, fig_path / f"{wl_tag}_peak_power_vs_concurrency.png", title_suffix=wl_title
+            )
+            if p_conc is not None:
+                generated_figs.append(str(p_conc))
+
+            grp_metrics = metrics_df[
+                (metrics_df["env"] == s_env)
+                & (metrics_df["model_profile"] == s_model)
+                & (metrics_df["workload_profile"] == s_wl)
+            ]
+            p_beh = plot_ps_rr_scheduling_behavior(
+                grp_metrics, fig_path / f"{wl_tag}_ps_rr_behavior.png", title_suffix=wl_title
+            )
+            if p_beh is not None:
+                generated_figs.append(str(p_beh))
 
     print(
         f"Analyzed {len(bundles)} runs across {len(by_slice)} configuration slice(s). "

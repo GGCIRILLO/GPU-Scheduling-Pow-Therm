@@ -18,7 +18,13 @@ HEADLINE_METRICS = [
     "energy_per_gen_token_j",
     "mean_power_w",
     "peak_power_w",
+    "power_p95_w",
+    "power_p99_w",
     "power_std_w",
+    "power_time_above_160w_s",
+    "power_time_above_180w_s",
+    "power_time_above_190w_s",
+    "power_max_ramp_w_per_s",
     "peak_temp_c",
     "final_temp_c",
     "any_throttle_s",
@@ -43,6 +49,8 @@ HEADLINE_METRICS = [
     "total_preemptions",
     "peak_kv_cache_mb",
     "peak_vram_allocated_mb",
+    "max_consec_prefill_chunks",
+    "max_consec_prefill_ms",
 ]
 
 

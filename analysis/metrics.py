@@ -75,13 +75,44 @@ def compute_run_metrics(bundle: RunBundle) -> dict[str, Any]:
         any_throttle_s = float(t_man.get("any_throttle_s", 0.0))
         throttle_fraction = float(t_man.get("throttle_fraction", 0.0))
 
-    # Power statistics (mean, peak, std, variance)
+    # Power statistics (mean, peak, p95, p99, std, variance, threshold durations, ramp rate)
+    power_p95_w = power_p99_w = float("nan")
+    time_above_160w = time_above_180w = time_above_190w = float("nan")
+    max_power_ramp_w_s = float("nan")
     if not tel_df.empty and "power_w" in tel_df.columns:
-        pw = pd.to_numeric(tel_df["power_w"], errors="coerce").dropna()
+        pw_series = pd.to_numeric(tel_df["power_w"], errors="coerce")
+        pw = pw_series.dropna()
         mean_power_w = float(pw.mean()) if not pw.empty else float("nan")
         peak_power_w = float(pw.max()) if not pw.empty else float("nan")
         power_std_w = float(pw.std(ddof=1)) if len(pw) >= 2 else (0.0 if len(pw) == 1 else float("nan"))
         power_var_w = float(pw.var(ddof=1)) if len(pw) >= 2 else (0.0 if len(pw) == 1 else float("nan"))
+        if not pw.empty:
+            pw_arr = pw.to_numpy(dtype=float)
+            power_p95_w = float(np.percentile(pw_arr, 95))
+            power_p99_w = float(np.percentile(pw_arr, 99))
+            if "t_ns" in tel_df.columns:
+                valid_mask = pw_series.notna() & pd.to_numeric(tel_df["t_ns"], errors="coerce").notna()
+                t_valid = pd.to_numeric(tel_df.loc[valid_mask, "t_ns"], errors="coerce").to_numpy(dtype=float) * 1e-9
+                p_valid = pw_series.loc[valid_mask].to_numpy(dtype=float)
+                if len(t_valid) >= 2:
+                    dt = np.diff(t_valid)
+                    p_mid = 0.5 * (p_valid[:-1] + p_valid[1:])
+                    time_above_160w = float(np.sum(dt[p_mid >= 160.0]))
+                    time_above_180w = float(np.sum(dt[p_mid >= 180.0]))
+                    time_above_190w = float(np.sum(dt[p_mid >= 190.0]))
+                    # Ramp rate between distinct hardware sensor updates (avoids 0/dt artifacts on repeated polls)
+                    change_idx = np.where(p_valid[1:] != p_valid[:-1])[0] + 1
+                    if len(change_idx) >= 2:
+                        idx_seq = np.concatenate([[0], change_idx])
+                        dp = np.diff(p_valid[idx_seq])
+                        dt_chg = np.diff(t_valid[idx_seq])
+                        pos = dt_chg > 0.05
+                        if np.any(pos):
+                            max_power_ramp_w_s = float(np.max(np.maximum(0.0, dp[pos] / dt_chg[pos])))
+                        else:
+                            max_power_ramp_w_s = 0.0
+                    else:
+                        max_power_ramp_w_s = 0.0
     else:
         mean_power_w = float(e_sum.get("mean_power_w", float("nan")))
         peak_power_w = float(e_sum.get("peak_power_w", float("nan")))
@@ -191,6 +222,56 @@ def compute_run_metrics(bundle: RunBundle) -> dict[str, Any]:
         lat_mean = lat_p50 = lat_p95 = lat_p99 = float("nan")
         tpot_mean = nt_mean = nt_p95 = jain_tp = jain_slowdown = float("nan")
 
+    # Consecutive prefill burst & optional PS-RR scheduling behavior diagnostics from decisions CSV
+    max_consec_p_chunks = 0
+    max_consec_p_ms = 0.0
+    ps_bootstrap_steps = 0
+    ps_promotions = 0
+    ps_prefill_paces = 0
+    ps_missed_promotions = 0
+    ps_logical_rounds = 0
+    ps_max_density = float("nan")
+
+    dec_df = bundle.decisions_df
+    if not dec_df.empty and "phase" in dec_df.columns:
+        phases = dec_df["phase"].astype(str).tolist()
+        elaps = (
+            pd.to_numeric(dec_df["step_elapsed_s"], errors="coerce").fillna(0.0).tolist()
+            if "step_elapsed_s" in dec_df.columns
+            else [0.0] * len(phases)
+        )
+        cur_ch = 0
+        cur_ms = 0.0
+        for ph, dt_s in zip(phases, elaps):
+            if ph == "prefill":
+                cur_ch += 1
+                cur_ms += float(dt_s) * 1000.0
+                if cur_ch > max_consec_p_chunks:
+                    max_consec_p_chunks = cur_ch
+                if cur_ms > max_consec_p_ms:
+                    max_consec_p_ms = cur_ms
+            else:
+                cur_ch = 0
+                cur_ms = 0.0
+
+        if "scheduling_mode" in dec_df.columns:
+            modes = dec_df["scheduling_mode"].astype(str)
+            ps_bootstrap_steps = int((modes == "bootstrap").sum())
+            ps_prefill_paces = int((modes == "prefill_pace").sum())
+        if "promoted_decode" in dec_df.columns:
+            ps_promotions = int(pd.to_numeric(dec_df["promoted_decode"], errors="coerce").fillna(0).sum())
+        if "promotion_unavailable" in dec_df.columns:
+            ps_missed_promotions = int(
+                pd.to_numeric(dec_df["promotion_unavailable"], errors="coerce").fillna(0).sum()
+            )
+        if "logical_round_id" in dec_df.columns:
+            rids = pd.to_numeric(dec_df["logical_round_id"], errors="coerce").dropna()
+            ps_logical_rounds = int(rids.max()) if not rids.empty else 0
+        if "prefill_density" in dec_df.columns:
+            dens = pd.to_numeric(dec_df["prefill_density"], errors="coerce").dropna()
+            if not dens.empty:
+                ps_max_density = float(dens.max())
+
     record = {
         # Identifiers
         "run_id": bundle.run_id,
@@ -228,8 +309,14 @@ def compute_run_metrics(bundle: RunBundle) -> dict[str, Any]:
         # RQ2 — Power & Thermal
         "mean_power_w": mean_power_w,
         "peak_power_w": peak_power_w,
+        "power_p95_w": power_p95_w,
+        "power_p99_w": power_p99_w,
         "power_std_w": power_std_w,
         "power_var_w": power_var_w,
+        "power_time_above_160w_s": time_above_160w,
+        "power_time_above_180w_s": time_above_180w,
+        "power_time_above_190w_s": time_above_190w,
+        "power_max_ramp_w_per_s": max_power_ramp_w_s,
         "start_temp_c": start_temp_c,
         "peak_temp_c": peak_temp_c,
         "final_temp_c": final_temp_c,
@@ -269,6 +356,15 @@ def compute_run_metrics(bundle: RunBundle) -> dict[str, Any]:
         "peak_kv_cache_mb": float(disp.get("peak_kv_cache_mb", 0.0)),
         "completed_requests": n_completed,
         "failed_requests": n_failed,
+        # Prefill burst & PS-RR scheduling behavior diagnostics
+        "max_consec_prefill_chunks": max_consec_p_chunks,
+        "max_consec_prefill_ms": max_consec_p_ms,
+        "ps_rr_bootstrap_steps": ps_bootstrap_steps,
+        "ps_rr_promotions": ps_promotions,
+        "ps_rr_prefill_paces": ps_prefill_paces,
+        "ps_rr_missed_promotions": ps_missed_promotions,
+        "ps_rr_logical_rounds": ps_logical_rounds,
+        "ps_rr_max_density": ps_max_density,
     }
     if man.get("throttle_logging") is False or man.get("nvml_capabilities", {}).get("throttle_reasons") is False:
         for name in ("any_throttle_s", "throttle_fraction", "sw_power_cap_s",
