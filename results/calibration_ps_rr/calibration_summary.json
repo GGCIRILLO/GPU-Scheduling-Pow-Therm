@@ -1,0 +1,93 @@
+{
+  "schema_version": "1.0",
+  "generated_utc": "2026-12-17T10:33:27+00:00",
+  "calibration_reps": [
+    0,
+    1,
+    2,
+    3
+  ],
+  "holdout_reps": [
+    4
+  ],
+  "methodology": "Aligned V1 monotonic decision intervals [t_ns, t_ns + step_elapsed_s] against deduplicated active-inference NVML power sensor updates (~500.4 ms refresh cadence, excluding the initial ~1 s pre-run idle ramp where power < 80 W). Sensor correlation peaks at W_sensor=1000 ms (lag 100-200 ms), matching the RTX 4070 NVML averaging buffer; online control uses W=500 ms (matching one 16-token decode step ~400-524 ms so a single promoted decode turn cleanly resets trailing prefill density) and model-specific thresholds derived from where empirical p95 power crosses the soft target.",
+  "sensor_diagnostics": {
+    "n_runs_used": 540,
+    "campaign_ids": [
+      "20261215T001135Z_baseline_d63477",
+      "20261216T050452Z_stress_4eed7f",
+      "20261217T070142Z_stress_8df6f6"
+    ],
+    "config_hashes": [
+      "0549e2b1eb6acd014e007f700cc8af295edf50049bb6c294864de0f30fc1f5b0",
+      "d8b4da13c53c375dd92a0d25b08768a8c8cbfc8058dfbb0a46901c7323e173bd"
+    ],
+    "mean_repeat_fraction": 0.8009640935601775,
+    "median_sensor_update_ms": 500.43063724660897,
+    "p90_sensor_update_ms": 500.43629525316646,
+    "median_startup_rise_ms": 693.2163009987562,
+    "p90_startup_rise_ms": 1193.4140163997654,
+    "median_inter_step_gap_ms": 0.39928076148498803
+  },
+  "models": {
+    "baseline": {
+      "model_profile": "baseline",
+      "window_ms": 500,
+      "prefill_density_threshold": 0.3,
+      "bootstrap_max_prefill_burst": 4,
+      "symmetric_round_pacing": true,
+      "soft_power_target_w": 130.0,
+      "sensor_window_ms": 1000,
+      "estimated_sensor_lag_ms": 100,
+      "sensor_r_squared": 0.2849584939871425,
+      "sensor_r_squared_nonzero": 0.28596559711827274,
+      "sensor_spearman_rho": 0.4091048835224356,
+      "control_window_r_squared": 0.21569613131494259,
+      "control_window_best_lag_ms": 300,
+      "linear_intercept_w": 111.89716157253794,
+      "linear_slope_w": 43.28233145338832,
+      "estimated_chunks_to_trigger": 4.409171075005486,
+      "selection_rationale": "V1 calibration p95 power crosses soft target (130 W) at density bin 20-30% (W_sensor=1000 ms, R^2=0.285). Control window W=500 ms matches one 16-token decode turn (398 ms) so one promoted decode flushes the window; threshold tau=0.30 triggers after ~4.4 consecutive prefill chunks (150 ms).",
+      "measured_step_durations_ms": {
+        "prefill_chunk_median_ms": 34.02000000642147,
+        "prefill_chunk_p90_ms": 37.37240000482416,
+        "decode_step_median_ms": 398.06850000604754,
+        "decode_step_p90_ms": 432.03700000594836
+      }
+    },
+    "stress": {
+      "model_profile": "stress",
+      "window_ms": 500,
+      "prefill_density_threshold": 0.4,
+      "bootstrap_max_prefill_burst": 4,
+      "symmetric_round_pacing": true,
+      "soft_power_target_w": 160.0,
+      "sensor_window_ms": 1000,
+      "estimated_sensor_lag_ms": 200,
+      "sensor_r_squared": 0.7734196647542275,
+      "sensor_r_squared_nonzero": 0.8441227047611246,
+      "sensor_spearman_rho": 0.46444790698201077,
+      "control_window_r_squared": 0.6112504613528393,
+      "control_window_best_lag_ms": 400,
+      "linear_intercept_w": 120.94838434002692,
+      "linear_slope_w": 67.75456500982527,
+      "estimated_chunks_to_trigger": 4.3864458819130245,
+      "selection_rationale": "V1 calibration p95 power crosses soft target (160 W) at density bin 40-50% (W_sensor=1000 ms, R^2=0.773). Control window W=500 ms matches one 16-token decode turn (505 ms) so one promoted decode flushes the window; threshold tau=0.40 triggers after ~4.4 consecutive prefill chunks (200 ms).",
+      "measured_step_durations_ms": {
+        "prefill_chunk_median_ms": 45.59500000323169,
+        "prefill_chunk_p90_ms": 51.20849999366328,
+        "decode_step_median_ms": 504.70299999869894,
+        "decode_step_p90_ms": 539.6996999945259
+      }
+    }
+  },
+  "artifacts": {
+    "window_lag_scan_csv": "window_lag_scan.csv",
+    "binned_power_vs_density_csv": "binned_power_vs_density.csv",
+    "threshold_candidates_csv": "threshold_candidates.csv",
+    "fig_power_vs_prefill_density": "fig_power_vs_prefill_density.png",
+    "fig_window_lag_heatmap": "fig_window_lag_heatmap.png",
+    "calibration_report_md": "calibration_report.md"
+  },
+  "calibration_sha256": "8036890ae2123697"
+}
