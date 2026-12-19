@@ -64,6 +64,7 @@ engine:
   empty_cache_on_complete: false  # Avoid distorting step timing; set true only under extreme VRAM pressure
 
 # Request-level Scheduling Policies (user-space re-implementations)
+# Select PS-RR explicitly via --policies fifo rr ps_rr (V2 campaign)
 scheduler:
   policies:
     - "fifo"
@@ -73,6 +74,27 @@ scheduler:
   prefill_chunk_size: 256         # Tokens processed per prefill step
   round_robin:
     quantum_tokens: 16            # Decode tokens per scheduling quantum
+  power_shaping_rr:
+    # Calibrated offline from V1 (540 RTX 4070 runs; reps 0-3 calib, rep 4 holdout)
+    # See results/calibration_ps_rr/calibration_summary.json (SHA 8036890ae2123697)
+    decode_quantum_tokens: 16     # Must match round_robin.quantum_tokens
+    bootstrap_enabled: true
+    bootstrap_max_prefill_burst: 4  # Bounded interleaved bootstrap cap (chunks); null = 1-decoder
+    symmetric_round_pacing: true    # Scarcity-guarded pacing within a round when n_pref > n_dec
+    window_ms: 500                  # Control window (~1 decode turn & NVML refresh period)
+    prefill_density_threshold: 0.40 # Default (stress-calibrated); model_profiles override below
+    calibration_path: "results/calibration_ps_rr/calibration_summary.json"
+    model_profiles:
+      baseline:
+        window_ms: 500
+        prefill_density_threshold: 0.30
+        bootstrap_max_prefill_burst: 4
+        symmetric_round_pacing: true
+      stress:
+        window_ms: 500
+        prefill_density_threshold: 0.40
+        bootstrap_max_prefill_burst: 4
+        symmetric_round_pacing: true
   cfs:
     base_weight: 1024.0
     min_granularity_tokens: 8     # Minimum decode tokens per scheduled turn

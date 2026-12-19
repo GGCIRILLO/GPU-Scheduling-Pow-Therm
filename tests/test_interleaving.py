@@ -56,11 +56,21 @@ def test_8_requests_interleaved_match_sequential_generate_across_all_policies(ar
     sched_cfg = {
         "fifo": {"step_tokens": 3},
         "round_robin": {"quantum_tokens": 3},
+        "power_shaping_rr": {
+            "decode_quantum_tokens": 3,
+            "prefill_chunk_size": 5,
+            "window_ms": 500.0,
+            "prefill_density_threshold": 0.30,
+            "bootstrap_enabled": True,
+            "bootstrap_max_prefill_burst": 4,
+            "symmetric_round_pacing": True,
+        },
         "cfs": {"base_weight": 1024.0, "min_granularity_tokens": 3, "prefill_token_cost": 0.25},
         "eevdf": {"base_weight": 1024.0, "default_slice_tokens": 4, "min_granularity_tokens": 2, "prefill_token_cost": 0.25},
     }
 
-    for policy_name in ("fifo", "rr", "cfs", "eevdf"):
+    rr_step_seqs: dict[str, list[tuple[str, int, int]]] = {}
+    for policy_name in ("fifo", "rr", "ps_rr", "cfs", "eevdf"):
         reqs = [
             InferenceRequest(
                 request_id=rid,
@@ -95,3 +105,22 @@ def test_8_requests_interleaved_match_sequential_generate_across_all_policies(ar
             assert r.generated_token_ids == ref_outputs[r.request_id], (
                 f"Output mismatch on {arch}/{policy_name}/{r.request_id}"
             )
+
+        if policy_name == "rr":
+            for r in res.requests:
+                rr_step_seqs[r.request_id] = [
+                    (d.phase, d.tokens_processed, d.tokens_generated)
+                    for d in res.decisions
+                    if d.request_id == r.request_id
+                ]
+        elif policy_name == "ps_rr":
+            # PS-RR must conserve exact per-request (phase, tokens_processed, tokens_generated) steps vs RR
+            for r in res.requests:
+                ps_seq = [
+                    (d.phase, d.tokens_processed, d.tokens_generated)
+                    for d in res.decisions
+                    if d.request_id == r.request_id
+                ]
+                assert ps_seq == rr_step_seqs[r.request_id], (
+                    f"Per-request step sequence mismatch on {arch}/{r.request_id}"
+                )

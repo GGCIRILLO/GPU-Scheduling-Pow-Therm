@@ -298,7 +298,15 @@ def run_single_experiment(
         # Policy-specific quanta take precedence over the model fallback.
         rr = {"quantum_tokens": model_cfg.get("decode_step_tokens", 16),
               **sched_cfg.get("round_robin", {})}
-        policy = create_policy(policy_name, {**sched_cfg, "round_robin": rr})
+        policy = create_policy(
+            policy_name,
+            {
+                **sched_cfg,
+                "round_robin": rr,
+                "prefill_chunk_size": prefill_chunk,
+                "model_profile": model_profile,
+            },
+        )
         dispatcher = Dispatcher(
             backend=backend,
             policy=policy,
@@ -419,6 +427,11 @@ def run_single_experiment(
             "manifest_json": man_path.name,
         },
     }
+    if hasattr(policy, "config_summary"):
+        ps_summary = policy.config_summary()
+        manifest["ps_rr_config"] = ps_summary
+        if ps_summary.get("calibration_sha256"):
+            manifest["calibration_sha256"] = ps_summary["calibration_sha256"]
 
     with man_path.open("x", encoding="utf-8") as stream:
         stream.write(json.dumps(_json_safe(manifest), indent=2) + "\n")

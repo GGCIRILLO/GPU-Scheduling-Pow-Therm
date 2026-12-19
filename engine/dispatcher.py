@@ -58,6 +58,16 @@ class DecisionRecord:
     virtual_deadline_after: float = 0.0
     lag_after: float = 0.0
     avg_vruntime_after: float = 0.0
+    # Optional additive PS-RR decision fields (omitted from non-PS-RR CSVs for V1 compatibility)
+    logical_round_id: int | None = None
+    scheduling_mode: str = ""
+    prefill_density: float | None = None
+    density_threshold: float | None = None
+    window_ms: float | None = None
+    promoted_decode: bool | None = None
+    original_rr_request_id: str = ""
+    pending_decode_turns: int | None = None
+    promotion_unavailable: bool | None = None
 
 
 @dataclass
@@ -254,6 +264,15 @@ class Dispatcher:
                     kv_cache_mb=step_res.kv_cache_mb,
                     preempted_prev=preempted_prev,
                     completed=step_res.completed,
+                    logical_round_id=snap_before.get("logical_round_id"),
+                    scheduling_mode=str(snap_before.get("scheduling_mode", "")),
+                    prefill_density=snap_before.get("prefill_density"),
+                    density_threshold=snap_before.get("density_threshold"),
+                    window_ms=snap_before.get("window_ms"),
+                    promoted_decode=snap_before.get("promoted_decode"),
+                    original_rr_request_id=str(snap_before.get("original_rr_request_id", "")),
+                    pending_decode_turns=snap_before.get("pending_decode_turns"),
+                    promotion_unavailable=snap_before.get("promotion_unavailable"),
                 )
             )
 
