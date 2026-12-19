@@ -13,14 +13,14 @@ Living task tracker. Update it at the end of every work session.
 
 ## RESUME HERE
 
-- **Current milestone:** M0–M6 code complete and verified on CPU (102 tests passing, all 6 publication plots visually inspected); ready for SSH calibration & final RTX 4070 benchmark runs!
-- **Target GPU:** NVIDIA GeForce RTX 4070 (Desktop, 12 GB VRAM, `sm_89`, 504.2 GB/s, 36 MB L2, 200 W TDP) accessed via SSH (Prof. Cattaneo)
+- **Current milestone:** V1 540-run RTX 4070 campaign complete (`results/raw/`, `results/summary/`, `results/figures/` immutable); **PS-RR (`ps_rr`) calibrated offline from V1, implemented, tested (147 tests passing), replayed across all 27 V1 configs, and ready for the V2 405-run RTX 4070 campaign (`results/raw_ps_rr/`)!**
+- **Target GPU:** NVIDIA GeForce RTX 4070 (Desktop, 12 GB VRAM, `sm_89`, 504.2 GB/s, 36 MB L2, 200 W TDP) accessed via SSH (`liquid`, Prof. Cattaneo)
 - **Selected model pair (BF16, ungated, verified in `docs/models.md`):**
   - `baseline` (comfortable fit): `Qwen/Qwen2.5-3B-Instruct` (3.09B, ~5.75 GiB weights, 36 KiB/tok KV cache)
   - `stress` (VRAM/bandwidth/thermal stress): `Qwen/Qwen3-4B-Instruct-2507` (4.02B, ~7.49 GiB weights, 144 KiB/tok KV cache — 4× KV pressure)
   - `debug` (offline CI/CPU): synthetic tiny `Qwen2ForCausalLM`
-- **Next action:** Complete M2–M6 implementation and CPU parity/end-to-end validation, then run `./scripts/check_env.sh`, `scripts/calibrate.py --mode pytorch --env final`, and `harness/run.py --env final` over SSH on the RTX 4070.
-- **Environment status:** workspace CPU dev/tests [x] / target RTX 4070 SSH run [ ] (ready once code & tests pass)
+- **Next action:** Execute the small RTX 4070 GPU smoke test (`/tmp/v2_ps_rr_smoke`) and then the 3-night 405-run V2 PS-RR campaign (`results/raw_ps_rr/`) over SSH on `liquid`, followed by `python -m analysis.run --raw-dir results/raw_ps_rr --env final --figures-dir results/figures_ps_rr --summary-dir results/summary_ps_rr` (exact commands in `docs/ps_rr.md`).
+- **Environment status:** workspace CPU dev/tests [x] / V1 RTX 4070 campaign (540 runs) [x] / V2 PS-RR RTX 4070 campaign (405 runs) [ ]
 
 ---
 
@@ -146,12 +146,14 @@ Core path: M0 → M6 → M8 (on RTX 4070). M7 (custom CUDA C++ backend behind `I
 
 ## M8 — Report and presentation
 
-- [ ] **T8.1 Final RTX 4070 datasets archived** (`results/raw/` with `env: final`, git commit, config hash).
-- [ ] **T8.2 Report & figures regenerated from raw data** via `python -m analysis.run`.
+- [x] **T8.1 V1 RTX 4070 datasets archived** (`results/raw/` 540 final runs, `results/summary/`, `results/figures/`).
+- [x] **T8.1b PS-RR design, V1 offline calibration, implementation, tests, offline replay & analysis suite** (`scheduler/power_shaping_rr.py`, `scripts/calibrate_ps_rr.py`, `scripts/replay_ps_rr.py`, `analysis/ps_rr_plots.py`, `tests/test_power_shaping_rr.py`, `docs/ps_rr.md`, `results/calibration_ps_rr/`).
+- [ ] **T8.1c V2 PS-RR RTX 4070 campaign** (405 runs: `fifo`, `rr`, `ps_rr` into `results/raw_ps_rr/` + `results/summary_ps_rr/` + `results/figures_ps_rr/`).
+- [ ] **T8.2 Final report & figures regenerated** from V1 + V2 raw data.
 - [ ] **T8.3 Presentation and demo.**
 
 ---
 
 ## Decisions log
 
-See [`docs/decisions.md`](docs/decisions.md) for full records (D1–D6).
+See [`docs/decisions.md`](docs/decisions.md) for full records (D1–D9).

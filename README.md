@@ -48,10 +48,11 @@ All policies are **user-space, request-level re-implementations** deciding which
 | :--- | :--- | :--- |
 | **FIFO** | Run-to-completion without preemption; minimizes switching at the cost of head-of-line blocking | — |
 | **Round Robin (RR)** | Each request runs one prefill chunk or `quantum_tokens` decode tokens, then moves to the back of the queue | `quantum_tokens` |
+| **Power-Shaping RR (PS-RR)** | Preserves exact RR turn sizes while reordering turns within logical rounds using trailing-window prefill density $$\rho_P(t)$$, bounded interleaved bootstrap, and scarcity-guarded pacing to suppress sampled GPU peak power | `window_ms`, `prefill_density_threshold`, `bootstrap_max_prefill_burst` |
 | **CFS-like** | Weighted virtual runtime ($$vruntime \mathrel{+}= \Delta S \cdot w_0 / w_i$$); picks the runnable request with minimum `vruntime` | `weights`, `min_granularity_tokens` |
 | **EEVDF** | System virtual time $$V$$, per-request lag, eligibility ($$\text{lag}_i \ge 0 \iff v_i \le V$$), virtual deadline $$d_i = v_i + q_i w_0 / w_i$$; picks eligible request with earliest deadline | `weights`, `default_slice_tokens` |
 
-See [docs/policies.md](docs/policies.md) for mathematical definitions and invariants.
+See [docs/policies.md](docs/policies.md) for mathematical definitions and [docs/ps_rr.md](docs/ps_rr.md) for the PS-RR algorithm, V1 empirical calibration, and V2 RTX 4070 protocol.
 
 ---
 
@@ -73,14 +74,15 @@ See [docs/policies.md](docs/policies.md) for mathematical definitions and invari
 │   ├── base.py          # SchedulingPolicy ABC, ScheduleDecision, factory
 │   ├── fifo.py          # Non-preemptive FIFO policy
 │   ├── round_robin.py   # Quantum-based Round Robin policy
+│   ├── power_shaping_rr.py # Power-Shaping Round Robin (PS-RR) policy
 │   ├── cfs.py           # Weighted virtual-runtime CFS-like policy
 │   ├── eevdf.py         # Zero-lag EEVDF policy (virtual time, lag, eligibility, deadline)
-│   └── decision_log.py  # Append-only CSV decision logger
+│   └── decision_log.py  # Append-only CSV decision logger (additive PS-RR fields)
 ├── telemetry/           # NVML sampler (10 Hz), trapezoid energy, throttle decoder, CPU RAPL
 ├── workload/            # Versioned prompt bank and seeded deterministic workload generator
 ├── harness/             # Experiment runner, cooldown control, metadata & append-only logging
-├── analysis/            # Raw data loader, metrics, paired statistics, and figure generation
-├── scripts/             # check_env.sh, calibrate.py (PyTorch + CUDA stress), cooldown.py/.sh
+├── analysis/            # Raw data loader, metrics, paired statistics (vs FIFO & RR), plots & PS-RR plots
+├── scripts/             # check_env.sh, calibrate.py, calibrate_ps_rr.py, replay_ps_rr.py, cooldown.py/.sh
 ├── tests/               # Unit, parity (vs model.generate()), interleaving, and pipeline tests
 ├── docs/                # Architecture decisions, model VRAM budgets, policy spec, calibration
 ├── results/

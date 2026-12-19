@@ -1,6 +1,6 @@
 # Request-Level Scheduling Policies
 
-> **Important Scope Clarification:** All four policies implemented in `scheduler/` are **user-space, request-level re-implementations** that choose which LLM inference request executes the next step (one prefill chunk or one decode step of `N` tokens). They are **not** the Linux kernel CPU schedulers and do **not** replace or modify the GPU hardware warp/CTA scheduler.
+> **Important Scope Clarification:** All five policies implemented in `scheduler/` (`fifo`, `rr`, `ps_rr`, `cfs`, `eevdf`) are **user-space, request-level re-implementations** that choose which LLM inference request executes the next step (one prefill chunk or one decode step of `N` tokens). They are **not** the Linux kernel CPU schedulers and do **not** replace or modify the GPU hardware warp/CTA scheduler.
 
 ---
 
@@ -40,6 +40,14 @@ Because a 256-token prefill chunk reads model weights once and amortizes them ac
 ### 3.2 Round Robin (`scheduler/round_robin.py`)
 - **Rule:** Preemptive FIFO queue with configurable `quantum_tokens` (default 16). After each prefill chunk or `quantum_tokens` decode step, an unfinished request rotates to the tail of the queue.
 - **Expected trade-off:** Equal token-turn sharing across all active requests regardless of weights; lowers short-request TTFT and completion latency at the expense of up to `max_concurrency` simultaneously live KV caches.
+
+### 3.2b Power-Shaping Round Robin (`scheduler/power_shaping_rr.py`, ID `ps_rr`)
+- **Rule:** Preserves RR's exact decode quantum (16 tokens) and prefill chunk size (256 tokens), organizing execution into explicit logical RR rounds (one turn per runnable request, logical order preserved across rounds, new arrivals join the next round) with a trailing-window prefill density estimator $$\rho_P(t)$$ (`W = 500 ms`, full-window startup denominator).
+- **Mechanisms:**
+  1. **Density-interleaved bounded bootstrap** at round boundaries when active prefillers lack sufficient co-running decoders (`bootstrap_max_prefill_burst = 4`; `null` selects strict single-decoder bootstrap), advancing the fewest-remaining-chunks prompt and interleaving an RR-ordered decode turn whenever $$\rho_P \ge \tau$$.
+  2. **Density-triggered decode promotion:** When the logical candidate is prefill and $$\rho_P \ge \tau$$ (`0.30` baseline, `0.40` stress), promotes the earliest unserved decode turn in the current round in $$O(C)$$ time (falling back immediately to prefill if none exists — strictly work-conserving).
+  3. **Scarcity-guarded symmetric within-round pacing:** When $$\rho_P < \tau$$, the logical head is decode, and unserved prefill turns strictly outnumber unserved decode turns in the current round, serves the earliest unserved prefill turn so scarce decode turns remain available later in the same round.
+- **Expected trade-off:** Cuts sustained multi-second prefill clustering and sampled peak GPU power while preserving exact per-request step sequences, output parity, high Jain fairness, and strong TTFT reduction vs. FIFO. See [docs/ps_rr.md](ps_rr.md) for full specification, V1 calibration, and V2 validation protocol.
 
 ### 3.3 CFS-like (`scheduler/cfs.py`)
 - **Rule:** Weighted proportional-share scheduler modeled after Linux's Completely Fair Scheduler.
@@ -86,3 +94,5 @@ $$
 Every scheduling step appends a row to `results/raw/decisions_<run_id>.csv` recording monotonic timestamp (`t_ns`), relative run time (`rel_t_s`), `step_idx`, `policy`, `request_id`, `phase`, `quantum_tokens`, `tokens_processed`, `tokens_generated`, GPU-synchronized `step_elapsed_s`, `queue_len`, `vruntime`, `virtual_deadline`, `lag`, `avg_vruntime`, `vram_allocated_mb`, `kv_cache_mb`, `preempted_prev`, and `completed`.
 
 For manifest schema 1.1 the four scheduling fields refer to the instant of selection. Their `_after` counterparts refer to the state after accounting for the step, before removal of a completed request. CFS-like stores its minimum in the average field. In schema 1.0, only `avg_vruntime` is pre-step. The other three fields refer to the state after the step. A negative historical lag alone cannot establish that an ineligible request was selected.
+
+For `ps_rr` runs, `write_decisions_csv` appends 9 additive diagnostic columns (`logical_round_id`, `scheduling_mode`, `prefill_density`, `density_threshold`, `window_ms`, `promoted_decode`, `original_rr_request_id`, `pending_decode_turns`, `promotion_unavailable`) while preserving the exact 23-column V1 schema for `fifo`, `rr`, `cfs`, and `eevdf`. Existing V1 CSV files remain fully loadable without modification.
