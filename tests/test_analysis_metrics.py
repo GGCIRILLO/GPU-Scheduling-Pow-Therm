@@ -38,6 +38,25 @@ def test_mean_std_ci95_matches_student_t():
     assert hi == pytest.approx(mean + half)
 
 
+def test_empty_telemetry_manifest_nulls_are_missing_not_zero(tmp_path):
+    from harness.runner import _json_safe
+    from telemetry.energy import energy_summary
+
+    # A fast mock run can finish before the first telemetry sample.
+    summary = _json_safe(energy_summary([]))
+    bundle = RunBundle("empty", tmp_path, {"telemetry_summary": summary})
+    metrics = compute_run_metrics(bundle)
+    for key in ("mean_power_w", "peak_power_w", "peak_temp_c", "final_temp_c", "total_energy_j"):
+        assert math.isnan(metrics[key])
+
+    # Retain valid summary values, including zero, even with a missing energy reading.
+    summary.update(mean_power_w=0.0, peak_power_w=1.5, trapezoid_j=None)
+    metrics = compute_run_metrics(bundle)
+    assert metrics["mean_power_w"] == 0.0
+    assert metrics["peak_power_w"] == 1.5
+    assert math.isnan(metrics["total_energy_j"])
+
+
 def test_compute_run_metrics_synthetic_gpu_trace():
     # Constant 150 W for 2.0 s -> 300 J; 200 generated tokens -> 1.5 J/tok
     tel_df = pd.DataFrame(

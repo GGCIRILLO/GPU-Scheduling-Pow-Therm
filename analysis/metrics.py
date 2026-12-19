@@ -69,7 +69,10 @@ def compute_run_metrics(bundle: RunBundle) -> dict[str, Any]:
         any_throttle_s = t_stats.any_throttle_s
         throttle_fraction = t_stats.throttle_fraction
     else:
-        e_sum = man.get("telemetry_summary", {})
+        # The harness serializes unavailable readings as JSON null. Drop only
+        # those keys so the NaN fallbacks below apply without losing real zeros.
+        summary = man.get("telemetry_summary") or {}
+        e_sum = {key: value for key, value in summary.items() if value is not None}
         t_man = man.get("throttle_summary", {})
         per_reason = t_man.get("per_reason_s", {})
         any_throttle_s = float(t_man.get("any_throttle_s", 0.0))
