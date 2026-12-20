@@ -86,5 +86,20 @@ Thumbs.db
 *.log
 *.tmp
 
+# --- LaTeX Build Artifacts (keep tracked sources, Makefiles, and PDFs) ---
+*.aux
+*.bbl
+*.blg
+*.fdb_latexmk
+*.fls
+*.nav
+*.snm
+*.synctex.gz
+*.toc
+report/*.out
+slides/*.out
+!report/Makefile
+!slides/Makefile
+
 # --- Ensure .gitkeep files are always tracked ---
 !.gitkeep
