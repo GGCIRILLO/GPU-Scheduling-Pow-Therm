@@ -13,14 +13,17 @@ Living task tracker. Update it at the end of every work session.
 
 ## RESUME HERE
 
-- **Current milestone:** V1 540-run RTX 4070 campaign complete (`results/raw/`, `results/summary/`, `results/figures/` immutable); **PS-RR (`ps_rr`) calibrated offline from V1, implemented, tested (147 tests passing), replayed across all 27 V1 configs, and ready for the V2 405-run RTX 4070 campaign (`results/raw_ps_rr/`)!**
+- **Current milestone:** Both RTX 4070 campaigns are complete, analyzed, and parity-verified:
+  - **V1 (540 final runs, 4 policies: `fifo`, `rr`, `cfs`, `eevdf`):** `results/raw/`, `results/summary/`, `results/figures/` (immutable, 135/135 parity ok).
+  - **V2 PS-RR (405 final runs, 3 policies: `fifo`, `rr`, `ps_rr`):** `results/summary_ps_rr/`, `results/figures_ps_rr/` (267 figures, 135/135 parity ok within V2 and 135/135 bit-for-bit identical to V1), plus cross-27-config overview figures in `results/v2_synthesis/` (`scripts/v2_ps_rr_synthesis.py`).
+  - **Key V2 result (`stress / vram_stress / C=16`):** PS-RR passed all 7 pre-registered criteria: sampled peak power **157.26 W vs. 199.57 W (RR)** (**−42.31 W / −21.20%, p < 0.0001**), `0.000 s` total dwell `≥ 160 W` across all 135 PS-RR runs (max single run `159.21 W` vs. `200.60 W` RR), **−2.0 °C** peak temp (`−4.0 °C` on `baseline/homogeneous/C16`), **−78.42%** TTFT p95 vs. FIFO, **0.990** Jain fairness, **+0.87%** energy / **+0.77%** makespan vs. RR, and **0** missed promotions. Full V2 findings and the two-timescale `SwPowerCap` discovery are documented in `docs/ps_rr.md` (Section 18).
 - **Target GPU:** NVIDIA GeForce RTX 4070 (Desktop, 12 GB VRAM, `sm_89`, 504.2 GB/s, 36 MB L2, 200 W TDP) accessed via SSH (`liquid`, Prof. Cattaneo)
 - **Selected model pair (BF16, ungated, verified in `docs/models.md`):**
   - `baseline` (comfortable fit): `Qwen/Qwen2.5-3B-Instruct` (3.09B, ~5.75 GiB weights, 36 KiB/tok KV cache)
   - `stress` (VRAM/bandwidth/thermal stress): `Qwen/Qwen3-4B-Instruct-2507` (4.02B, ~7.49 GiB weights, 144 KiB/tok KV cache — 4× KV pressure)
   - `debug` (offline CI/CPU): synthetic tiny `Qwen2ForCausalLM`
-- **Next action:** Execute the small RTX 4070 GPU smoke test (`/tmp/v2_ps_rr_smoke`) and then the 3-night 405-run V2 PS-RR campaign (`results/raw_ps_rr/`) over SSH on `liquid`, followed by `python -m analysis.run --raw-dir results/raw_ps_rr --env final --figures-dir results/figures_ps_rr --summary-dir results/summary_ps_rr` (exact commands in `docs/ps_rr.md`).
-- **Environment status:** workspace CPU dev/tests [x] / V1 RTX 4070 campaign (540 runs) [x] / V2 PS-RR RTX 4070 campaign (405 runs) [ ]
+- **Next action:** Draft the final course report (`T8.2`) and presentation/demo deck (`T8.3`) combining V1 (540 runs) and V2 PS-RR (405 runs) evidence, figures, and threats to validity.
+- **Environment status:** workspace CPU dev/tests [x] (148 tests passing) / V1 RTX 4070 campaign (540 runs) [x] / V2 PS-RR RTX 4070 campaign (405 runs) [x]
 
 ---
 
@@ -28,15 +31,15 @@ Living task tracker. Update it at the end of every work session.
 
 | ID  | Milestone                                        | Status | Needs RTX 4070?         |
 | --- | ------------------------------------------------ | ------ | ----------------------- |
-| M0  | Structure, config, and environment               | [x]    | SSH check pending       |
-| M1  | Telemetry and calibration (NVML + PyTorch)       | [~]    | code done, final run    |
-| M2  | PyTorch step-level inference engine              | [x]    | CPU parity no, GPU yes  |
-| M3  | Multi-request step execution & KV cache manager  | [x]    | CPU tests no, GPU yes   |
-| M4  | Request-level scheduling policies                | [x]    | no                      |
-| M5  | Workload generator and experiment harness        | [~]    | code done, final run    |
-| M6  | Analysis, statistics, and plotting               | [~]    | code done, final data   |
-| M7  | Optional extension: custom CUDA C++ backend      | [ ]    | yes (time permitting)   |
-| M8  | Final RTX 4070 experiments, report, presentation | [ ]    | yes                     |
+| M0  | Structure, config, and environment               | [x]    | done (`env_liquid.md`)  |
+| M1  | Telemetry and calibration (NVML + PyTorch)       | [x]    | done (`calibration.md`) |
+| M2  | PyTorch step-level inference engine              | [x]    | done                    |
+| M3  | Multi-request step execution & KV cache manager  | [x]    | done                    |
+| M4  | Request-level scheduling policies                | [x]    | done (+ PS-RR)          |
+| M5  | Workload generator and experiment harness        | [x]    | done (945 final runs)   |
+| M6  | Analysis, statistics, and plotting               | [x]    | done (V1 + V2 audited)  |
+| M7  | Optional extension: custom CUDA C++ backend      | [ ]    | yes (optional)          |
+| M8  | Final RTX 4070 experiments, report, presentation | [~]    | data done; writeup next |
 
 Core path: M0 → M6 → M8 (on RTX 4070). M7 (custom CUDA C++ backend behind `InferenceBackend`) is optional, time permitting.
 
@@ -71,7 +74,7 @@ Core path: M0 → M6 → M8 (on RTX 4070). M7 (custom CUDA C++ backend behind `I
 - [x] **T1.5 Synthetic stress workloads** — PyTorch compute-bound (BF16/FP32 matmul) & memory-bound (large streaming triad) workloads in `scripts/calibrate.py`, plus optional CUDA kernels (`engine/kernels/stress_*.cu`).
 - [x] **T1.6 Calibration script** (`scripts/calibrate.py`) — idle/compute/memory phases, append-only CSVs, `docs/calibration.md` report.
 - [x] **T1.7 Cooldown procedure** (`scripts/cooldown.py`) — target temperature with stable-window guard and JSON output.
-- [ ] **T1.8 Final RTX 4070 calibration run** — run `python scripts/calibrate.py --mode pytorch --duration-s 60 --env final` over SSH on the RTX 4070 desktop and keep `docs/calibration.md` as reference.
+- [x] **T1.8 Final RTX 4070 calibration run** — completed on `liquid` (`docs/calibration.md`, `docs/env_liquid.md`).
 
 ---
 
@@ -122,7 +125,7 @@ Core path: M0 → M6 → M8 (on RTX 4070). M7 (custom CUDA C++ backend behind `I
 - [x] **T5.2 Seeded workload generator** (`workload/generate.py`) — profiles: `homogeneous`, `mixed_short_long`, `bursty`, `weighted`, `vram_stress`; JSON export/import.
 - [x] **T5.3 Append-only experiment harness** (`harness/run.py`, `harness/runner.py`) — loops `model × workload × concurrency × repetition × policy`, runs cooldown, checks competing GPU processes, randomizes policy order per repetition, logs telemetry + requests + decisions + manifest.
 - [x] **T5.4 Dry-run pipeline validation** — end-to-end execution with `debug` synthetic PyTorch model into a temp directory.
-- [ ] **T5.5 Final RTX 4070 benchmark sweeps** — run `baseline` (`Qwen2.5-3B-Instruct`) and `stress` (`Qwen3-4B-Instruct-2507`) with `>= 5` repetitions (`env: final`) over SSH.
+- [x] **T5.5 Final RTX 4070 benchmark sweeps** — completed V1 (540 runs) and V2 PS-RR (405 runs) on `liquid` (`env: final`, 135/135 parity verified).
 
 ---
 
@@ -132,7 +135,7 @@ Core path: M0 → M6 → M8 (on RTX 4070). M7 (custom CUDA C++ backend behind `I
 - [x] **T6.2 Metrics** (`analysis/metrics.py`) — energy (J, J/tok), power (mean/peak/std), thermal (peak/final temp, SM clock, throttle durations), performance (makespan, tok/s), latency (TTFT, p50/p95/p99, TPOT, normalized turnaround), Jain fairness index.
 - [x] **T6.3 Statistics** (`analysis/stats.py`) — mean, std, 95% t-CI per configuration; paired t-test & Wilcoxon vs. FIFO; cross-policy parity audit.
 - [x] **T6.4 Plots & CLI** (`analysis/style.py`, `analysis/plots.py`, `analysis/run.py`) — power & temp trajectories, energy bars with 95% CI, energy vs. p95 latency Pareto scatter, throttle breakdown & SM clocks, latency CDF & Jain fairness, scheduling Gantt timeline.
-- [ ] **T6.5 Final interpretation & threats to validity** — populated after RTX 4070 `env: final` runs complete.
+- [x] **T6.5 Final interpretation & threats to validity** — V1 + V2 analysis, pre-registered scorecard, two-timescale `SwPowerCap` audit, fan-hysteresis explanation, and replay-vs-hardware validation documented in `docs/ps_rr.md` (Sections 16–18) and `results/v2_synthesis/`.
 
 ---
 
@@ -148,8 +151,8 @@ Core path: M0 → M6 → M8 (on RTX 4070). M7 (custom CUDA C++ backend behind `I
 
 - [x] **T8.1 V1 RTX 4070 datasets archived** (`results/raw/` 540 final runs, `results/summary/`, `results/figures/`).
 - [x] **T8.1b PS-RR design, V1 offline calibration, implementation, tests, offline replay & analysis suite** (`scheduler/power_shaping_rr.py`, `scripts/calibrate_ps_rr.py`, `scripts/replay_ps_rr.py`, `analysis/ps_rr_plots.py`, `tests/test_power_shaping_rr.py`, `docs/ps_rr.md`, `results/calibration_ps_rr/`).
-- [ ] **T8.1c V2 PS-RR RTX 4070 campaign** (405 runs: `fifo`, `rr`, `ps_rr` into `results/raw_ps_rr/` + `results/summary_ps_rr/` + `results/figures_ps_rr/`).
-- [ ] **T8.2 Final report & figures regenerated** from V1 + V2 raw data.
+- [x] **T8.1c V2 PS-RR RTX 4070 campaign** (405 runs: `fifo`, `rr`, `ps_rr` analyzed in `results/summary_ps_rr/`, 267 figures in `results/figures_ps_rr/`, cross-27-config synthesis in `results/v2_synthesis/`, results documented in `docs/ps_rr.md` Section 18).
+- [ ] **T8.2 Final course report** authored from V1 (540 runs) + V2 (405 runs) verified datasets.
 - [ ] **T8.3 Presentation and demo.**
 
 ---

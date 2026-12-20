@@ -180,15 +180,15 @@ cmake --build build -j"$(nproc)"
 
 ## Roadmap & Milestones
 
-- [x] **M0: Project Structure & Environment** (Directory layout, config, metadata helper, `check_env.sh` with NVML/privilege auto-detection)
-- [~] **M1: Telemetry & Calibration** (NVML 10 Hz logger, energy integrator, throttle decoder, optional CPU RAPL/hwmon telemetry, cooldown monitor, PyTorch + CUDA calibration script; final RTX 4070 calibration run pending SSH execution)
+- [x] **M0: Project Structure & Environment** (Directory layout, config, metadata helper, `check_env.sh`, RTX 4070 probe in `docs/env_liquid.md`)
+- [x] **M1: Telemetry & Calibration** (NVML 10 Hz logger, energy integrator, throttle decoder, optional CPU RAPL/hwmon telemetry, cooldown monitor, RTX 4070 calibration in `docs/calibration.md`)
 - [x] **M2: PyTorch Step-Level Inference Engine** (`InferenceBackend` ABC, `PyTorchStepBackend` with chunked prefill & step decode bypassing `model.generate()`, parity validated against `model.generate()`)
 - [x] **M3: Multi-Request Step Execution** (`InferenceRequest`, `KVCacheManager` with byte accounting & VRAM budget, `Dispatcher` loop, multi-request interleaving invariance test)
-- [x] **M4: Request-Level Scheduling Policies** (FIFO, Round Robin, CFS-like, EEVDF with zero-lag virtual time, CSV decision logger, unit tests, `docs/policies.md`)
-- [~] **M5: Workload Generator & Experiment Harness** (Fixed prompt bank, seeded profiles, append-only runner with cooldown & randomized policy order; code & CPU dry-run complete, final RTX 4070 sweeps pending SSH execution)
-- [~] **M6: Analysis & Visualization Pipeline** (Data loader, all RQ1–RQ4 metrics, 95% CIs & paired tests vs. FIFO, 6 publication plots, one-command CLI; code & tests complete, final RTX 4070 data analysis pending)
+- [x] **M4: Request-Level Scheduling Policies** (FIFO, Round Robin, Power-Shaping RR, CFS-like, EEVDF with zero-lag virtual time, CSV decision logger, unit tests, `docs/policies.md`, `docs/ps_rr.md`)
+- [x] **M5: Workload Generator & Experiment Harness** (Fixed prompt bank, seeded profiles, append-only runner; **945 final RTX 4070 runs** completed across V1 540 runs + V2 PS-RR 405 runs, 100% output parity)
+- [x] **M6: Analysis & Visualization Pipeline** (Data loader, RQ1–RQ4 & PS-RR metrics, 95% CIs & paired tests vs. FIFO and RR, publication figures in `results/figures/`, `results/figures_ps_rr/`, and `results/v2_synthesis/`)
 - [ ] **M7: Optional Extension — Custom CUDA C++ Backend** (RMSNorm, matvec, KV-cache attention behind `InferenceBackend`, validated against PyTorch backend)
-- [ ] **M8: Final RTX 4070 Runs, Report & Presentation**
+- [~] **M8: Final RTX 4070 Results, Report & Presentation** (V1 + V2 datasets archived and analyzed in `docs/ps_rr.md` Section 18; final course report & presentation next)
 
 ---
 

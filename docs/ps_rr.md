@@ -199,8 +199,8 @@ Suppose 16 long prompts (`P0..P15`, 4–5 chunks each, ~48 ms/chunk, 520 ms deco
 
 ## 13. Functional Validation & Deterministic Offline Replay
 
-- **Unit, parity, and integration tests (`python -m pytest -q`):** **147 passed, 0 failed**:
-  - 34 new tests in `tests/test_power_shaping_rr.py` covering all 30+ functional invariants (bootstrap, density math, partial overlaps, expiry, idle decay, round invariance, promotions, fallbacks, symmetric pacing, config validation, 23- vs. 32-column CSV backward compatibility, mock parity, end-to-end harness + analysis + `paired_vs_rr.csv`).
+- **Unit, parity, and integration tests (`python -m pytest -q`):** **148 passed, 0 failed**:
+  - 34 new tests in `tests/test_power_shaping_rr.py` covering all 30+ functional invariants (bootstrap, density math, partial overlaps, expiry, idle decay, round invariance, promotions, fallbacks, symmetric pacing, config validation, 23- vs. 32-column CSV backward compatibility, mock parity, end-to-end harness + analysis + `paired_vs_rr.csv`), plus regression coverage in `tests/test_analysis_metrics.py` for empty-telemetry manifest fallback (`076a47b`).
   - Extended `tests/test_interleaving.py`: bit-for-bit greedy output parity against Hugging Face `model.generate()` AND exact per-request `(phase, tokens_processed, tokens_generated)` step-sequence equality with RR on **both synthetic Qwen2 and synthetic Qwen3**.
 - **27-config offline scheduling replay (`scripts/replay_ps_rr.py`, `results/calibration_ps_rr/offline_replay_report.md`):**
   - Replayed 81 traces (`rr`, `ps_rr_1boot`, frozen `ps_rr`) across all 27 V1 `(model, workload, concurrency)` cells using real V1 step durations and the real policy classes.
@@ -352,3 +352,54 @@ python -m analysis.run \
 - **H2:** Total integrated energy and J/token remain statistically indistinguishable (within ±2%) across FIFO, RR, and PS-RR because total FLOPs and memory traffic are conserved.
 - **H3:** High-power excursion dwell time (`≥ 160 / 180 / 190 W`) and `SwPowerCap` throttle duration drop substantially on `stress / vram_stress` (`C=8, 16`).
 - **H4:** Short-request TTFT and completion latency on `mixed_short_long` remain close to RR and substantially lower than FIFO.
+
+---
+
+## 18. V2 RTX 4070 Empirical Results (405 Final Runs)
+
+The full V2 campaign (`results/summary_ps_rr/`, `results/figures_ps_rr/`, commit `04c3dfd`) executed all **405 final RTX 4070 runs** (180 `baseline` + 225 `stress`, 27 configurations × 3 policies × 5 repetitions) on `liquid` under a single frozen code revision (`076a47b`) and config hash (`0f9f456c`).
+
+- **Integrity and determinism:** 405/405 runs completed with **0 failed requests**. All **135/135** cross-policy parity cells matched bit-for-bit within V2 (`parity_audit.csv`), and all **135/135** `output_parity_sha256` digests matched the earlier V1 campaign identically. Mean initial GPU temperature was `52.93 °C` (`baseline`) and `52.92 °C` (`stress`) under the unified `56.0 °C` cooldown ceiling; two campaign-opening runs started cooler before thermal equilibrium (`45.0 °C` on `baseline/homogeneous/C4/r0/ps_rr`, `50.0 °C` on `stress/homogeneous/C4/r0/ps_rr`), while the remaining 403 runs started within `51–54 °C`.
+
+### 18.1 Primary Pre-Registered Scorecard (`stress / vram_stress / C=16`, `n = 5`)
+
+| Metric | V2 FIFO | V2 RR | V2 PS-RR | PS-RR vs. Control (Paired `t` `p`) | Pre-Registered Target | Result |
+| :--- | ---: | ---: | ---: | :--- | :--- | :---: |
+| **Sampled Peak GPU Power** | 142.31 W | 199.57 W | **157.26 W** | **−42.31 W (−21.20%, `p < 0.0001`)** vs. RR | ≥ 10% reduction vs. RR | **Pass** |
+| **Power p99 / Max Ramp** | 141.42 W / 126.4 W/s | 194.95 W / 216.6 W/s | **152.52 W / 157.2 W/s** | **−42.42 W / −59.4 W/s (−27.4%)** vs. RR | Reduce upper tail & ramp | **Pass** |
+| **Dwell ≥ 160 / 180 / 190 W** | 0.00 / 0.00 / 0.00 s | 5.91 / 4.62 / 3.94 s | **0.00 / 0.00 / 0.00 s** | **−100%** (0.000 s across all 5 reps) | Suppress excursions | **Pass** |
+| **Max Consec. Prefill Burst** | 291.3 ms (6 ch) | 3,236.8 ms (65 ch) | **245.4 ms (5 ch)** | **−2,991.4 ms (−92.42%, `p < 0.0001`)** vs. RR | Break multi-s bursts | **Pass** |
+| **Peak Die Temperature** | 72.4 °C | 73.8 °C | **71.8 °C** | **−2.0 °C (`p = 0.0032`)** vs. RR | Thermal reduction | **Pass** |
+| **Total Integrated Energy** | 34.36 kJ | 34.08 kJ | **34.38 kJ** | **+0.87%** vs. RR (`p = 0.0069`); **+0.03%** vs. FIFO (`p = 0.81`) | Within +2% of RR | **Pass** |
+| **Makespan** | 277.18 s | 275.20 s | **277.32 s** | **+0.77%** vs. RR (`p = 0.11`, n.s.); **+0.05%** vs. FIFO (`p = 0.86`) | Within +3% of RR | **Pass** |
+| **Admission TTFT p95** | 130.44 s | 12.71 s | **28.14 s** | **−78.42% (`p < 0.0001`)** vs. FIFO | ≥ 70% reduction vs. FIFO | **Pass** |
+| **Jain Fairness (Throughput)** | 0.366 | 0.999 | **0.990** | **+170.7%** vs. FIFO (−0.93% vs. RR) | ≥ 0.95 | **Pass** |
+| **Parity / Failures / Missed Promo** | 100% / 0 / — | 100% / 0 / — | **100% / 0 / 0** | Exact step-sequence conservation | 100% / 0 / 0 | **Pass** |
+
+### 18.2 Secondary Hypotheses (H1–H4) Across All 27 Configurations
+
+Overview figures across all 27 configurations are generated by `scripts/v2_ps_rr_synthesis.py` into `results/v2_synthesis/` (`fig_v2_all27_peak_power_and_overhead.png`, `fig_v2_replay_vs_hardware_validation.png`), complementing the 267 per-configuration figures in `results/figures_ps_rr/`.
+
+- **H1 (Peak power across workloads and concurrencies — Supported on all uniform/long workloads; boundary characterized on low-C heterogeneous mixes):**
+  - Across all **135 PS-RR runs**, total dwell time `≥ 160 W` is **0.000 s** (versus **86.18 s** under RR, including 27.93 s `≥ 190 W`). The single highest individual PS-RR run on `stress` peaked at **159.21 W** (strictly below the 160 W soft target on 75/75 `stress` runs; RR peaked at **200.60 W**).
+  - PS-RR reduced sampled peak power with `p < 0.05` on **17/27** configurations, including all **15/15** `vram_stress`, `homogeneous`, and `weighted` cells: `stress/vram_stress` `C=8` (**−43.08 W, −21.65%**), `C=16` (**−42.31 W, −21.20%**), `C=4` (**−33.56 W, −18.60%**); `stress/homogeneous/C16` (**−19.49 W, −11.59%**, `peak_temp_c −2.4 °C`); `stress/weighted/C16` (**−19.09 W, −11.54%**); `stress/bursty/C16` (**−8.48 W, −5.73%**); and `baseline/homogeneous/C16` (**−5.39 W, −3.68%**, `peak_temp_c −4.0 °C`, `69.8 → 65.8 °C`, `p = 0.0019`).
+  - **Regime boundary (2/27 cells):** Only two low-concurrency heterogeneous configurations showed small statistically significant increases over RR: `stress/mixed_short_long/C4` (**+1.97 W / +1.52%**, `p = 0.044`, `130.2 → 132.2 W`) and `stress/bursty/C8` (**+2.92 W / +2.26%**, `p = 0.033`, `129.2 → 132.1 W`). Both remain **below FIFO** (`133.1 W` and `132.7 W`) and ~28 W below the 160 W target. In those mixes, 1-chunk short prompts finish prefill in Round 1 and naturally self-interleave RR's long prefill chunks, whereas PS-RR's scarcity-guarded pacing permits up to 4–5 consecutive prefill chunks on an already-warm GPU.
+- **H2 (Energy and makespan conservation — Confirmed across all 27/27 configurations):**
+  - Against RR, total integrated energy delta ranged from **−0.26% to +0.87%** (mean **+0.05%**, only 1/27 cell with `p < 0.05`), and makespan delta ranged from **−0.60% to +0.86%** (mean **0.00%**, 3/27 with `p < 0.05`). Against FIFO, total energy stayed within **+0.03% to +1.08%** across all 27 cells.
+  - Notably, PS-RR reduced completion `latency_p95_s` relative to RR on **12/27** configurations (`p < 0.05`, mean **−1.28%**, up to **−3.82% / −2.91 s** on `stress/bursty/C16`) because finishing bootstrapped requests slightly earlier frees admission slots faster.
+- **H3 (High-power dwell vs. `SwPowerCap` — Split outcome revealing two-timescale GPU physics):**
+  - **Excursion dwell time (`≥ 160 / 180 / 190 W`) and ramp rate passed completely** (`86.18 s → 0.000 s` across all 135 PS-RR runs; ramp rate `−27.4%` on `vram_stress/C16`).
+  - **NVML `SwPowerCap` duration did not drop** (`6.41 s` FIFO, `6.11 s` PS-RR, `6.21 s` RR on `stress/vram_stress/C16`, `p = 0.88`). Auditing V1 raw 10 Hz telemetry against step timestamps shows that **100.0%** of `SwPowerCap` samples (`365/365` in FIFO, `315/315` in RR across 5 reps) occur within **0.67 s** of a prefill chunk (`86.0%` FIFO / `98.7%` RR within `0.50 s`). Ada Lovelace GPU Boost flags `SwPowerCap` on sub-second instantaneous current/power spikes during *individual* 256-token Qwen3-4B prefill chunks (so cumulative `SwPowerCap` time scales with conserved total prefill work, ~6–7 s across all policies), whereas ~1 s averaged board-power peaks and die-temperature spikes are governed by *multi-chunk clustering* and are eliminated by PS-RR.
+- **H4 (Mixed short/long responsiveness — Confirmed):**
+  - On `stress/mixed_short_long/C16` (`results/figures_ps_rr/final_stress_mixed_short_long_c16_short_long_breakdown.png`), PS-RR keeps short-request admission TTFT p95 (`~8.8 s`) and completion latency p95 (`~21.2 s`) close to RR (`~6.8 s`, `~19.7 s`) and dramatically below FIFO (`~70.5 s`, `~71.5 s`), while reducing overall TTFT p95 by **−70.0%** vs. FIFO (`69.33 → 20.78 s`).
+
+### 18.3 Power-Shoulder Redistribution and Thermal Fan-Hysteresis
+
+Two secondary hardware effects emerged cleanly in the V2 trajectories (`results/figures_ps_rr/final_stress_vram_stress_c16_power_temp.png` and `final_stress_vram_stress_c16_sync_power_density.png`):
+1. **Peak-to-shoulder redistribution:** On `stress/vram_stress/C16`, RR concentrates all prefill into two ~3.2 s spikes (`< 5%` of the 275 s run), leaving its 95th power percentile in pure decode (`125.8 W`) while peaking at `199.6 W` (`p99 = 194.9 W`). PS-RR spreads prefill across ~12 s plateaus at Wave 1 and Wave 2, cutting `peak_power_w` by **−42.3 W** and `power_p99_w` by **−42.4 W** while moving `power_p95_w` into the `139.9 W` mixed-phase shoulder (`+14.0 W` vs. RR; FIFO similarly sits at `137.5 W`).
+2. **Fan-hysteresis clock boost under RR on `vram_stress/C16`:** RR's early `73.8 °C` thermal spike ramps the RTX 4070 cooling fan harder than FIFO or PS-RR, leaving RR's subsequent 260 s decode plateau **1–2 °C cooler** (`61.2 °C` vs. `62.6–64.1 °C` in V1 raw telemetry; `final_temp_c = 61.8 °C` vs. `62.4 °C` PS-RR and `63.0 °C` FIFO). That cooler decode plateau keeps RR `+6.7 MHz` higher clocked (`2825.5` vs. `2818.7 MHz` PS-RR / `2818.9 MHz` FIFO) with lower temperature-dependent leakage power, explaining why RR used `0.83–0.87%` less energy than both FIFO and PS-RR on `vram_stress/C16` while FIFO and PS-RR matched within `0.03%` (`p = 0.81`).
+
+### 18.4 Offline Replay Fidelity and Cross-Campaign Reproducibility
+
+- **Replay vs. real RTX 4070 hardware (`results/v2_synthesis/fig_v2_replay_vs_hardware_validation.png`):** Frozen V1 offline replay matched measured V2 hardware on exact integer `prefill_paces` in **25/27** configurations, predicted **0 missed promotions** (confirmed: **0** across all 135 PS-RR runs), predicted admission TTFT p95 with **R² = 0.9981** and **MAE = 0.25 s** across all 27 configurations (`27.4 s` predicted vs. `28.14 s` measured on `stress/vram_stress/C16`), and conservatively upper-bounded measured peak power across all 15 `stress` cells by **8–22 W** (`165.9 W` projected vs. `157.3 W` measured on `vram_stress/C16`).
+- **V1 vs. V2 controls:** On `stress` (identical `56 °C` cooldown ceiling), V1 and V2 FIFO/RR controls matched within `−0.04 to −0.09 °C` starting temperature, `−1.2% to −1.5%` peak power, and `+0.5% to +0.6%` energy (with ~2.3% day-to-day makespan drift, underscoring why fresh matched controls in V2 were necessary). On `baseline`, raising the cooldown ceiling from `45 °C` (V1) to `56 °C` (V2, `start_temp_c +8.0 °C`) increased mean board power by `+4.5 W` (`+4.0%`) and total energy by `+1.8–1.9%`, directly reflecting temperature-dependent static leakage on Ada Lovelace.
