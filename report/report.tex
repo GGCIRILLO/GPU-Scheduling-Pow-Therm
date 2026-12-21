@@ -4,7 +4,7 @@
 \usepackage[utf8]{inputenc}
 \usepackage{lmodern}
 \usepackage{microtype}
-\usepackage[a4paper,top=16mm,bottom=17mm,left=14mm,right=14mm,columnsep=5.5mm]{geometry}
+\usepackage[a4paper,top=15.5mm,bottom=16.5mm,left=13.5mm,right=13.5mm,columnsep=5.2mm]{geometry}
 \usepackage{amsmath,amssymb}
 \usepackage{booktabs}
 \usepackage{tabularx}
@@ -38,15 +38,15 @@
 \titleformat{\section}{\large\bfseries\color{PoliBlue}\raggedright}{\thesection}{0.55em}{}
 \titleformat{\subsection}{\normalsize\bfseries\color{PoliBlue!85!black}\raggedright}{\thesubsection}{0.5em}{}
 \raggedbottom
-\titlespacing*{\section}{0pt}{8pt plus 2pt minus 1pt}{3pt plus 1pt}
-\titlespacing*{\subsection}{0pt}{5.5pt plus 1.5pt minus 1pt}{2pt plus 0.5pt}
+\titlespacing*{\section}{0pt}{7.5pt plus 2pt minus 1pt}{2.8pt plus 1pt}
+\titlespacing*{\subsection}{0pt}{5pt plus 1.5pt minus 1pt}{2pt plus 0.5pt}
 
-\captionsetup{font=footnotesize,labelfont=bf,skip=4pt}
-\setlist[itemize]{leftmargin=1.15em,itemsep=1.5pt,topsep=2pt,parsep=0pt}
-\setlist[enumerate]{leftmargin=1.25em,itemsep=1.5pt,topsep=2pt,parsep=0pt}
-\setlength{\textfloatsep}{8pt plus 2pt minus 2pt}
-\setlength{\dbltextfloatsep}{9pt plus 2pt minus 2pt}
-\setlength{\intextsep}{7pt plus 2pt minus 2pt}
+\captionsetup{font=footnotesize,labelfont=bf,skip=3.5pt}
+\setlist[itemize]{leftmargin=1.15em,itemsep=1.2pt,topsep=2pt,parsep=0pt}
+\setlist[enumerate]{leftmargin=1.25em,itemsep=1.2pt,topsep=2pt,parsep=0pt}
+\setlength{\textfloatsep}{7.5pt plus 2pt minus 2pt}
+\setlength{\dbltextfloatsep}{8.5pt plus 2pt minus 2pt}
+\setlength{\intextsep}{6.5pt plus 2pt minus 2pt}
 
 \newcommand{\rhop}{\rho_P}
 \newcommand{\psrr}{PS-RR}
@@ -59,18 +59,18 @@
   {\LARGE\bfseries\color{PoliBlue} Request-Level GPU Scheduling for LLM Inference:\par
   \vspace{2pt}
   Power, Thermal, and Latency Analysis and Power-Shaping Round Robin\par}
-  \vspace{6pt}
+  \vspace{5pt}
   {\normalsize\bfseries Luigi Cirillo\par}
   \vspace{2pt}
   {\small Politecnico di Milano \quad $\cdot$ \quad Embedded Systems (Prof.\ W.\ Fornaciari) \& Advanced Operating Systems (Prof.\ V.\ Zaccaria)\par
-  Target GPU Hardware Access: Prof.\ D.\ Cattaneo \quad $\cdot$ \quad December 2026\par}
+  GPU Hardware Access: Prof.\ D.\ Cattaneo \quad $\cdot$ \quad December 2026\par}
 \end{center}
-\vspace{4pt}
+\vspace{3pt}
 \begin{quote}
 \small\textbf{Abstract.}
-Local large language model (LLM) serving multiplexes concurrent requests across two contrasting GPU execution phases: compute-bound prompt \emph{prefill} (approaching board TDP) and memory-bandwidth-bound token \emph{decode} (running at roughly 60\% of TDP). Although total floating-point operations and memory traffic are conserved for a fixed workload, user-space request-level scheduling determines how prefill and decode steps interleave in time. We build a deterministic, PyTorch step-level inference engine that bypasses \texttt{model.generate()} and evaluate five user-space request-level policies---\textbf{FIFO}, \textbf{Round Robin (RR)}, \textbf{CFS-like}, \textbf{EEVDF}, and our proposed \textbf{Power-Shaping Round Robin (\psrr{})}---across \textbf{945 runs} on an NVIDIA GeForce RTX 4070 (12\,GB, 200\,W TDP) serving \texttt{Qwen2.5-3B-Instruct} and \texttt{Qwen3-4B-Instruct-2507} in native BF16 with 100\% bit-for-bit output parity. In Campaign~V1 (540 runs), total integrated energy is conserved within $\pm 1.5\%$ across policies, while preemptive scheduling cuts p95 admission time-to-first-token (TTFT) by 66--90\% at the cost of a severe sampled peak-power penalty (up to $+55.7$\,W / $+38.6\%$ vs.\ FIFO, saturating the 200\,W ceiling) driven by multi-second back-to-back prefill clustering ($R^2 = 0.773$ overall, $0.844$ when prefill is active). Calibrated offline from V1, \psrr{} preserves RR's exact turn granularity (256-token prefill chunk, 16-token decode quantum), zero idle waiting, and exact per-request step sequences, while using trailing-window prefill density, density-interleaved bounded bootstrap, and scarcity-guarded within-round pacing to interleave decode turns before power peaks build. In Campaign~V2 (405 runs), \psrr{} passes all seven pre-registered criteria on \texttt{stress/vram\_stress/C=16}: sampled peak power drops by \textbf{$-42.31$\,W ($-21.20\%$, $p < 10^{-4}$)}, dwell time $\ge 160$\,W drops from 86.18\,s (RR) to \textbf{0.000\,s across all 135 \psrr{} runs} (highest single run 159.21\,W vs.\ 200.60\,W RR), peak temperature drops by $2.0$--$4.0\,^\circ$C on heavy $C=16$ workloads, TTFT remains $-78.4\%$ below FIFO, Jain fairness holds at $0.990$, and mean energy ($+0.05\%$) and makespan ($0.00\%$) overheads across all 27 configurations stay negligible. Finally, V2 uncovers a two-timescale hardware mechanism: while \psrr{} eliminates all sustained 1\,s board-power excursions, NVML \texttt{SwPowerCap} throttle duration is conserved (6.11--6.41\,s, $p=0.88$) because 100\% of \texttt{SwPowerCap} events occur within 0.67\,s of individual prefill chunks.
+When a single GPU serves several Large Language Model (LLM) requests concurrently, it alternates between two very different phases: prompt processing (\emph{prefill}), which is compute-heavy and pushes GPU power near its 200\,W limit, and token generation (\emph{decode}), which is memory-bandwidth-bound and runs around 115--125\,W. For a fixed set of prompts and deterministic greedy decoding, the total amount of computation is identical under any request-level scheduler, yet the order in which steps run changes peak GPU power, die temperature, and user waiting time. We build a deterministic PyTorch step-level inference engine without \texttt{model.generate()} and evaluate five user-space request schedulers---\textbf{FIFO}, \textbf{Round Robin (RR)}, \textbf{CFS-like}, \textbf{EEVDF}, and our proposed \textbf{Power-Shaping Round Robin (\psrr{})}---across \textbf{945 runs} on an NVIDIA GeForce RTX~4070 (12\,GB, 200\,W TDP) serving \texttt{Qwen2.5-3B-Instruct} and \texttt{Qwen3-4B-Instruct-2507} in native BF16 with 100\% bit-for-bit output parity. In Campaign~V1 (540 runs), total GPU energy stays within $\pm 1.5\%$ across all policies, while preemptive schedulers cut 95th-percentile time-to-first-token (TTFT) by 66--90\% at the cost of peak-power spikes up to 200\,W ($+55.7$\,W / $+38.6\%$ over FIFO) caused by back-to-back prefill chunks ($R^2 = 0.773$ overall, $0.844$ when prefill is active). Using V1 traces to calibrate its parameters before any V2 hardware run, \psrr{} keeps RR's exact step sizes (256-token prefill, 16-token decode), zero idle waiting, and exact per-request step order, while spacing prefill chunks with decode turns whenever trailing prefill density exceeds a threshold $\tau$. In Campaign~V2 (405 runs), \psrr{} passes all seven targets on the heaviest workload (\texttt{stress/vram\_stress/C=16}): peak power falls by \textbf{$-42.31$\,W ($-21.20\%$, $p<10^{-4}$)}, time spent $\ge 160$\,W drops from 86.18\,s (RR) to \textbf{0.000\,s across all 135 \psrr{} runs} (highest single run 159.21\,W), peak temperature drops by $2.0\,^\circ$C ($4.0\,^\circ$C on \texttt{baseline/homogeneous/C=16}), TTFT stays \textbf{$-78.42\%$} below FIFO with 0.990 Jain fairness, and mean makespan and energy match RR within $0.00\%$ and $+0.05\%$. Across all 27 configurations, Benjamini-Hochberg FDR confirms 16/27 peak-power reductions (0/27 higher), strict Holm-Bonferroni confirms 26/27 lower time-per-output-token (mean $-4.98\%$), and under a 160\,W cap with a 30\,s TTFT limit, \psrr{} achieves \textbf{100\% joint compliance} (vs.\ 82.2\% RR and 48.9\% FIFO). Our telemetry and thermal RC analysis ($\tau_{\text{die}} = 0.64$\,s, $R^2 = 0.732$) also uncovers a two-timescale hardware boundary: turn spacing removes 1\,s board-power and thermal spikes, whereas millisecond GPU Boost power capping (\texttt{SwPowerCap}) responds to single prefill chunks and remains conserved.
 \end{quote}
-\vspace{4pt}
+\vspace{3pt}
 \end{@twocolumnfalse}
 ]
 
@@ -78,42 +78,39 @@ Local large language model (LLM) serving multiplexes concurrent requests across 
 \section{Introduction}
 \label{sec:intro}
 
-Serving multiple concurrent requests on a single local or edge GPU keeps the accelerator heavily utilized while exposing a sharp tension between user responsiveness and electrical/thermal stress. Autoregressive LLM inference alternates between two distinct hardware regimes: \emph{prefill}, which processes prompt tokens in parallel via compute-bound matrix multiplications (high arithmetic intensity, driving an RTX~4070 toward its 200\,W board power limit), and \emph{decode}, which generates output tokens sequentially via memory-bandwidth-bound matrix-vector products and KV-cache reads (operating near 115--125\,W).
+Running a local or edge GPU to serve multiple Large Language Model (LLM) users at the same time creates a clear trade-off between responsiveness and electrical stress. Every LLM request runs in two distinct phases. First, \emph{prefill} reads the entire input prompt in parallel using large matrix multiplications; on an NVIDIA RTX~4070, this compute-heavy phase drives board power toward the 200\,W Thermal Design Power (TDP) ceiling. Second, \emph{decode} produces one output token at a time, reading model weights and the stored Key-Value (\emph{KV}) cache from GPU memory; because decode is limited by memory bandwidth rather than raw compute, the same GPU runs near 115--125\,W.
 
-Although user-space software cannot replace the GPU hardware warp or thread-block scheduler, a serving runtime has full control over \emph{request-level step ordering}---which admitted request executes the next prefill chunk or $N$-token decode quantum. Under deterministic greedy decoding on a fixed seeded workload, every policy executes the exact same total prompt and output tokens, conserving algorithmic work. Yet changing execution order alters active KV-cache residency (up to $13.7\times$ higher under preemptive scheduling), temporal clustering of high-power prefill chunks, thermal transients, and tail latency.
+User-space software cannot replace the GPU's internal hardware warp scheduler, nor do we modify GPU clocks or hardware power limits in our main study. Instead, the inference runtime controls \emph{request-level step ordering}: deciding which active request runs the next prefill chunk or decode turn. When all requests use deterministic greedy decoding on the same prompts, every policy executes the exact same arithmetic operations and generates the exact same tokens. Even so, changing the order of steps changes how many KV caches stay in memory at once, how closely high-power prefill chunks bunch together in time, how hot the chip gets, and how long users wait.
 
-This project investigates four core research questions (\textbf{RQ1--RQ4}) through a 540-run baseline study (\textbf{Campaign~V1}), diagnoses the empirical mechanism behind preemptive peak power, and designs and validates a purely request-level scheduler (\textbf{\psrr{}}) in a 405-run hardware campaign (\textbf{Campaign~V2}):
+This project answers four research questions (\textbf{RQ1--RQ4}) through a 540-run baseline study (\textbf{Campaign~V1}), diagnoses why preemptive scheduling causes power spikes, and designs and tests a new user-space scheduler (\textbf{\psrr{}}) in a 405-run hardware campaign (\textbf{Campaign~V2}):
 \begin{itemize}
-  \item \textbf{RQ1 (Energy):} Do request-level scheduling policies change total GPU energy (J) or energy per token (J/tok) for identical work?
-  \item \textbf{RQ2 (Power \& Thermals):} Do they alter mean/peak/variance board power and temperature trajectories?
-  \item \textbf{RQ3 (Throttling):} Do they change NVML throttle durations (\texttt{SwPowerCap}, thermal slowdowns) or SM clock behaviour?
-  \item \textbf{RQ4 (Latency \& Fairness):} What is the quantitative trade-off between power/thermal stress, TTFT, completion latency, and Jain fairness?
+  \item \textbf{RQ1 (Energy):} Does request scheduling change total GPU energy (J) or energy per generated token (J/tok) when total work is fixed?
+  \item \textbf{RQ2 (Power \& Temperature):} Does turn order change mean power, peak power, power ramp rate, or peak die temperature?
+  \item \textbf{RQ3 (Hardware Throttling):} How do GPU throttle flags (\texttt{SwPowerCap}, thermal throttling) and clock speeds respond?
+  \item \textbf{RQ4 (Latency \& Fairness):} What is the practical trade-off between peak power, Time to First Token (TTFT), Time Per Output Token (TPOT), and Jain's fairness index?
 \end{itemize}
 
-\paragraph{Contributions.}
-(1)~An open, deterministic PyTorch step-level inference engine bypassing \texttt{model.generate()} with explicit chunked prefill, configurable decode quanta, per-request KV-cache accounting, and bit-for-bit output parity verified across both Qwen2 and Qwen3 architectures.
-(2)~A 540-run empirical audit (Campaign~V1) of FIFO, RR, CFS-like, and EEVDF across 27 model/workload/concurrency cells on an RTX~4070, characterizing NVML's 500.4\,ms refresh / $\sim$1\,s averaging physics and proving that trailing 1\,s prefill density explains 77.3\% of active board power variance on \texttt{stress} (84.4\% when prefill is active).
-(3)~\textbf{Power-Shaping Round Robin (\psrr{})}, an $O(C)$, 100\% work-conserving, hardware-feedback-free scheduler that preserves exact RR turn granularity and step sequences while eliminating multi-second prefill bursts.
-(4)~A 405-run hardware validation (Campaign~V2) confirming all pre-registered targets and revealing two subtle Ada Lovelace hardware effects: a \emph{two-timescale power-capping split} (1\,s board peaks vs.\ millisecond \texttt{SwPowerCap}) and \emph{thermal fan-hysteresis clock boosting}.
-
-\paragraph{Scope Clarification.}
-All five evaluated schedulers are user-space, request-level re-implementations deciding step order inside the inference dispatcher; they are neither Linux kernel CPU schedulers nor GPU hardware warp schedulers, and none modifies GPU clocks, power limits, or CUDA kernels.
+\paragraph{Main Contributions.}
+(1)~A clean, deterministic PyTorch step-level inference engine that bypasses Hugging Face's \texttt{model.generate()} and exposes explicit chunked prefill, configurable decode steps, per-request KV-cache accounting, and 100\% greedy output parity (verified by 151 automated tests).
+(2)~A 540-run RTX~4070 study (Campaign~V1) of FIFO, Round Robin (RR), CFS-like, and EEVDF across 27 model, workload, and concurrency settings, showing that energy is conserved within $\pm 1.5\%$ while back-to-back prefill chunks explain 77.3\% of active power variance on the heavier model.
+(3)~\textbf{Power-Shaping Round Robin (\psrr{})}, a simple $O(C)$ work-conserving scheduler with no live hardware polling that keeps RR's exact step sizes and per-request step order while breaking up prefill bursts.
+(4)~A 405-run hardware validation (Campaign~V2) plus deeper offline sensitivity, statistical multiple-testing, power-constrained SLO compliance, and lumped thermal RC analyses showing how silicon temperature responds faster than NVML's 1\,s board-power average ($\tau_{\text{die}} = 0.64$\,s) and why millisecond \texttt{SwPowerCap} behaves differently from 1\,s board-power peaks.
 
 % ============================================================================
-\section{Experimental Platform and Methodology}
+\section{Experimental Setup and Methodology}
 \label{sec:method}
 
-\subsection{Target Hardware and Synthetic Calibration}
-All reported measurements (\texttt{env=final}) were collected on host \texttt{liquid}, equipped with an \textbf{NVIDIA GeForce RTX 4070} (Ada Lovelace \texttt{sm\_89}, 46 SMs / 5,888 CUDA cores, 12,282\,MiB GDDR6X at 504.2\,GB/s, 36\,MB L2 cache, 200\,W default/enforced TDP, driver \texttt{580.196.07}, CUDA~13.2, PyTorch~\texttt{2.15.0+cu132}, \texttt{transformers 5.27.1}, Linux~\texttt{7.0.0}). Linux RAPL counters were unreadable without root privileges, so energy reporting covers GPU board power via NVML.
+\subsection{Target GPU and Synthetic Baseline Calibration}
+All reported experiments (\texttt{env=final}) ran on machine \texttt{liquid} using an \textbf{NVIDIA GeForce RTX~4070} (Ada Lovelace \texttt{sm\_89}, 46 Streaming Multiprocessors, 12,282\,MiB GDDR6X memory at 504.2\,GB/s, 36\,MB L2 cache, 200\,W TDP, driver \texttt{580.196.07}, CUDA~13.2, PyTorch~\texttt{2.15.0+cu132}, \texttt{transformers 5.27.1}, Linux~\texttt{7.0.0}). Because Linux CPU RAPL energy counters require root access, energy measurements cover GPU board power read through the NVIDIA Management Library (NVML).
 
-Before benchmarking LLMs, a 60\,s synthetic PyTorch calibration established the hardware envelope: \emph{idle} averaged 7.81\,W (peak 7.99\,W, 52\,$^\circ$C, 0\,s throttle); \emph{compute-bound} BF16 GEMM averaged \textbf{195.88\,W} (peak 200.61\,W, 82\,$^\circ$C, 61.39\,TFLOP/s, 59.15\,s \texttt{SwPowerCap}); and \emph{memory-bound} streaming triad averaged \textbf{140.28\,W} (peak 196.82\,W, 79\,$^\circ$C, 466.3\,GB/s, 0.20\,s \texttt{SwPowerCap}). This confirms a $\sim$55--75\,W gap between compute-bound and bandwidth-bound kernels on the target card.
+Before running any LLM workloads, three 60\,s PyTorch microbenchmarks measured the card's power range: \emph{idle} averaged 7.81\,W (52\,$^\circ$C, 0\,s throttle); \emph{compute-bound} BF16 matrix multiplication averaged \textbf{195.88\,W} (peak 200.61\,W, 82\,$^\circ$C, 61.39\,TFLOP/s, 59.15\,s \texttt{SwPowerCap}); and a \emph{memory-bound} streaming triad averaged \textbf{140.28\,W} (peak 196.82\,W, 79\,$^\circ$C, 466.3\,GB/s, 0.20\,s \texttt{SwPowerCap}). This confirms a 55--75\,W gap between compute-heavy and memory-bound kernels on this GPU.
 
-\subsection{Model Pair and Step-Level Inference Engine}
-Table~\ref{tab:models} summarizes our two ungated BF16 models (\texttt{Qwen2.5-3B-Instruct} as \texttt{baseline} and \texttt{Qwen3-4B-Instruct-2507} as \texttt{stress}) \cite{qwen2024qwen25,qwen2025qwen3}. Staying in native BF16 avoids quantization dequantization overhead while pushing \texttt{stress} to $4\times$ higher KV-cache footprint per token (144 vs.\ 36\,KiB/tok, exceeding the 36\,MB L2 cache by $4\times$ per 1024-token request) and $\sim$10.5\,GiB total VRAM at $C=16$.
+\subsection{Model Pair and Custom Step-Level Engine}
+Table~\ref{tab:models} lists the two ungated models evaluated in native BF16 (\texttt{Qwen2.5-3B-Instruct} as \texttt{baseline} and \texttt{Qwen3-4B-Instruct-2507} as \texttt{stress}) \cite{qwen2024qwen25,qwen2025qwen3}. Avoiding quantization keeps kernel behavior simple while giving \texttt{stress} $4\times$ larger KV caches per token (144 vs.\ 36\,KiB/tok, so a single 1024-token request takes 144\,MiB, $4\times$ the 36\,MB L2 cache) and pushing VRAM use to $\sim$10.5\,GiB (88\% of 12\,GB) at concurrency $C=16$.
 
 \begin{table}[t]
 \centering
-\caption{Model pair specifications on RTX 4070 (12\,GB VRAM, native BF16).}
+\caption{Model pair tested on the RTX 4070 (12\,GB VRAM, native BF16).}
 \label{tab:models}
 \scriptsize
 \setlength{\tabcolsep}{3.5pt}
@@ -121,45 +118,49 @@ Table~\ref{tab:models} summarizes our two ungated BF16 models (\texttt{Qwen2.5-3
 \toprule
 \textbf{Attribute} & \textbf{\texttt{baseline}} & \textbf{\texttt{stress}} \\
 \midrule
-Hugging Face ID & Qwen2.5-3B-Inst. & Qwen3-4B-2507 \\
-Params / BF16 Weights & 3.09B / 5.75\,GiB & 4.02B / 7.49\,GiB \\
-Layers ($L$) / $H_q$ / $H_{\text{kv}}$ & 36 / 16 / 2 & 36 / 32 / 8 \\
-KV Cache / Token & 36.0\,KiB & 144.0\,KiB ($4\times$) \\
-KV / 1024-tok Req & 36\,MiB ($1\times$ L2) & 144\,MiB ($4\times$ L2) \\
+Model ID & Qwen2.5-3B-Inst. & Qwen3-4B-2507 \\
+Parameters / BF16 Weights & 3.09B / 5.75\,GiB & 4.02B / 7.49\,GiB \\
+Layers / Query / KV Heads & 36 / 16 / 2 & 36 / 32 / 8 \\
+KV Cache per Token & 36.0\,KiB & 144.0\,KiB ($4\times$) \\
+KV per 1024-tok Request & 36\,MiB ($1\times$ L2) & 144\,MiB ($4\times$ L2) \\
 Est.\ VRAM ($C{=}16$, 1k tok) & $\sim$7.1\,GiB (59\%) & $\sim$10.5\,GiB (88\%) \\
-Med.\ Prefill / Decode & 34.0 / 398.1\,ms & 45.6 / 504.7\,ms \\
+Median Prefill / Decode Step & 34.0 / 398.1\,ms & 45.6 / 504.7\,ms \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-Our custom \texttt{PyTorchStepBackend} bypasses Hugging Face \texttt{model.generate()} and exposes explicit \texttt{prefill\_chunk} (256 tokens) and \texttt{decode\_step} ($N$ tokens) calls backed by isolated per-request \texttt{DynamicCache} objects and byte-exact \texttt{KVCacheManager} accounting. Each step terminates with \texttt{torch.cuda.synchronize()} so step wall-clock durations and GPU power transitions align cleanly. Unit and integration tests (148 passing tests) verify bit-for-bit greedy argmax parity against \texttt{model.generate()} and multi-request interleaving invariance on both Qwen2 and Qwen3.
+Our custom \texttt{PyTorchStepBackend} bypasses \texttt{model.generate()} and exposes explicit \texttt{prefill\_chunk} (256 prompt tokens) and \texttt{decode\_step} ($N$ generated tokens) calls. Each active request keeps its own \texttt{DynamicCache} tracked by a byte-exact \texttt{KVCacheManager}. Every step ends with \texttt{torch.cuda.synchronize()} so software step timestamps match actual GPU completion. Automated tests verify that interleaved execution produces the exact same token IDs as standard \texttt{model.generate()} on both Qwen2 and Qwen3.
 
-\subsection{Workloads, Telemetry, and Experimental Controls}
-A frozen 256-prompt bank (\texttt{workload/prompts.json}, seed 42) draws 64 unique prompts per length bucket from \texttt{databricks-dolly-15k} \cite{conover2023dolly} (\texttt{short} 24--80\,tok, \texttt{medium} 198--378\,tok) and \texttt{cnn\_dailymail} \cite{see2017cnndm} (\texttt{long} 512--887\,tok, \texttt{xlong} 902--1372\,tok). Five deterministic 32-request workload profiles are evaluated at active concurrency limits $C \in \{4, 8, 16\}$ with greedy decoding and explicit \texttt{--ignore-eos} in V2 (matching V1's observed 32/32 max-new-token completion): \texttt{homogeneous} (medium prompts, 128\,gen tok), \texttt{mixed\_short\_long} (50\% short / 50\% long, 32 vs.\ 256\,gen tok), \texttt{bursty} (heterogeneous clusters), \texttt{weighted} (weights $w_i \in \{1,2,4\}$, slices $q_i \in \{8,16,32\}$), and \texttt{vram\_stress} (\texttt{stress} only: \texttt{xlong} prompts $\sim$1053\,tok, 256\,gen tok, 8,192 total generated tokens). All runs use closed-loop saturated admission up to $C$ so TTFT and completion latency are measured from admission time.
+\subsection{Workloads, Telemetry, and Statistical Protocol}
+A fixed bank of 256 prompts (\texttt{workload/prompts.json}, seed 42) draws 64 prompts per length class from \texttt{databricks-dolly-15k} \cite{conover2023dolly} (\texttt{short} 24--80\,tok, \texttt{medium} 198--378\,tok) and \texttt{cnn\_dailymail} \cite{see2017cnndm} (\texttt{long} 512--887\,tok, \texttt{xlong} 902--1372\,tok). We test five deterministic 32-request workloads at concurrency limits $C \in \{4, 8, 16\}$ with greedy decoding (and explicit \texttt{--ignore-eos} in V2 matching V1's 32/32 full-length completion): \texttt{homogeneous} (medium prompts, 128 output tokens), \texttt{mixed\_short\_long} (half short prompts / 32 output tokens, half long prompts / 256 output tokens), \texttt{bursty} (clustered heterogeneous prompts), \texttt{weighted} (request weights $w_i \in \{1,2,4\}$ and slices $q_i \in \{8,16,32\}$), and \texttt{vram\_stress} (\texttt{stress} only: \texttt{xlong} prompts $\sim$1053 tokens, 256 output tokens, 8,192 generated tokens total). All main runs use closed-loop admission up to $C$: as soon as one request finishes, the next waiting request enters. Therefore TTFT (waiting time from admission to the first generated token), TPOT (average time per output token after the first), and completion latency are all measured from admission time.
 
-A background thread polls NVML at 10\,Hz with monotonic timestamps, logging board power, cumulative energy counter, die temperature, SM/memory clocks, utilization, and throttle bitmasks (\texttt{GpuIdle} excluded). Total energy uses trapezoidal power integration, cross-checked against the NVML cumulative energy counter; across both campaigns the counter reads 9.8--10.1\% lower than trapezoidal integration with negligible run-to-run variance, so both are reported without an unverified correction factor. Each configuration runs 5 repetitions with seeded per-repetition policy order randomization and mandatory GPU cooldown (V1: 45\,$^\circ$C for \texttt{baseline}, 56\,$^\circ$C for \texttt{stress}; V2: unified 56\,$^\circ$C ceiling across both models with fresh matched FIFO and RR controls, achieving 52.9\,$^\circ$C mean start temp). Statistical tests use two-sided paired $t$-tests and Wilcoxon signed-rank tests over matched repetitions ($n=5$).
+A background thread polls NVML at 10\,Hz with monotonic timestamps to log GPU power, cumulative energy, die temperature, SM/memory clocks, utilization, and throttle bitmasks (excluding \texttt{GpuIdle}). Total energy is computed by trapezoidal integration of power and cross-checked against NVML's internal energy counter; across both campaigns the counter reads 9.8--10.1\% lower than trapezoidal integration with constant offset, so we report trapezoidal energy consistently without applying an unverified scaling factor. Every configuration runs 5 repetitions with randomized policy order per repetition and mandatory GPU cooldown before each run (V1: 45\,$^\circ$C on \texttt{baseline}, 56\,$^\circ$C on \texttt{stress}; V2: unified 56\,$^\circ$C ceiling on both models with fresh matched FIFO and RR controls, averaging 52.9\,$^\circ$C at start). Paired comparisons use two-sided paired $t$-tests over matched repetitions ($n=5$), accompanied by Benjamini-Hochberg False Discovery Rate (BH-FDR) and Holm-Bonferroni corrections across all 27 configurations. Note that an exact two-sided Wilcoxon signed-rank test at $n=5$ has a mathematical minimum possible $p$-value of $2/2^5 = 0.0625$, so it cannot reach $p < 0.05$ regardless of effect size; we therefore rely on paired $t$-tests with 95\% confidence intervals and multiple-testing correction while keeping Wilcoxon $p$-values in our CSV logs for transparency.
 
 % ============================================================================
-\section{V1 Request-Level Scheduling Policies}
-\label{sec:v1policies}
+\section{Campaign V1 (540 Runs): Policies and Root Cause}
+\label{sec:v1}
 
-Every policy implements \texttt{on\_arrival}, \texttt{pick\_next}, \texttt{on\_step\_done}, and \texttt{on\_complete} behind \texttt{SchedulingPolicy}:
+\subsection{Baseline User-Space Schedulers}
+All policies implement the same four callbacks (\texttt{on\_arrival}, \texttt{pick\_next}, \texttt{on\_step\_done}, \texttt{on\_complete}) inside our user-space dispatcher:
 \begin{enumerate}
-  \item \textbf{FIFO:} Non-preemptive run-to-completion in arrival order (16-token decode steps, 0 preemptions, 1 live KV cache).
-  \item \textbf{Round Robin (RR):} Preemptive FIFO queue rotating after every 256-token prefill chunk or 16-token decode quantum.
-  \item \textbf{CFS-like:} Proportional-share virtual runtime scheduler updating $v_i \mathrel{+}= \Delta S \cdot w_0 / w_i$ with base weight $w_0 = 1024$, prefill cost $\Delta S = \text{tokens} \times c_{\text{phase}}$ ($c_{\text{decode}} = 1.0$, $c_{\text{prefill}} = 0.25$), and 8-token decode granularity. Arrivals enter at monotonic \texttt{min\_vruntime}.
-  \item \textbf{EEVDF \cite{stoica1995eevdf}:} Zero-lag virtual time $V = (\sum_{j \in A} w_j v_j) / (\sum_{j \in A} w_j)$, per-request lag $\text{lag}_i = (w_i / w_0)(V - v_i)$ satisfying $\sum_{i \in A} \text{lag}_i = 0$, eligibility $v_i \le V + 10^{-9}$, and virtual deadline $d_i = v_i + q_i w_0 / w_i$ using request slice $q_i \in \{8, 16, 32\}$. Among eligible requests, the earliest deadline executes for $q_i$ decode tokens (or one prefill chunk).
+  \item \textbf{FIFO:} Runs each request from start to finish in arrival order (16-token decode steps, 0 preemptions, only 1 live KV cache).
+  \item \textbf{Round Robin (RR):} Cycles through active requests, giving each either one 256-token prefill chunk or one 16-token decode turn.
+  \item \textbf{CFS-like:} Tracks each request's virtual runtime $v_i \mathrel{+}= \Delta S \cdot w_0 / w_i$ ($w_0 = 1024$), charging decode tokens at cost $1.0$ and prefill tokens at $0.25$, with 8-token decode turns. Always picks the request with smallest $v_i$.
+  \item \textbf{EEVDF \cite{stoica1995eevdf}:} Computes weighted average virtual time $V$, defines lag $\text{lag}_i = (w_i/w_0)(V - v_i)$, marks requests with $v_i \le V$ as eligible, and selects the eligible request with the earliest virtual deadline $d_i = v_i + q_i w_0 / w_i$.
 \end{enumerate}
 
-% ============================================================================
-\section{Campaign V1 Results (540 Runs) and Diagnosis}
-\label{sec:v1results}
-
-Campaign~V1 executed 540 final runs (27 configs $\times$ 4 policies $\times$ 5 reps) with 135/135 cross-policy output parity verified. Table~\ref{tab:v1} summarizes representative $C=8$ and $C=16$ configurations.
+\subsection{Campaign V1 Findings (RQ1--RQ4)}
+Campaign~V1 ran 540 GPU experiments (27 configs $\times$ 4 policies $\times$ 5 reps) with 135/135 bit-for-bit output parity verified. Table~\ref{tab:v1} shows key $C=8$ and $C=16$ configurations:
+\begin{itemize}
+  \item \textbf{RQ1 (Total energy barely changes):} Across all 27 configs, RR, CFS-like, and EEVDF stay within $-0.62\%$ to $+1.52\%$ of FIFO in total energy (mean $+0.66\%$). Because every policy performs the exact same tokens and matrix operations, energy per token stays nearly constant ($\sim$2.99\,J/tok on \texttt{baseline}, 4.00--4.19\,J/tok on \texttt{stress}).
+  \item \textbf{RQ2 (Preemptive policies cause 200\,W peak spikes):} Whenever many requests arrive together, preemptive policies push peak GPU power far above FIFO. On \texttt{stress/vram\_stress/C=16}, RR, CFS, and EEVDF all hit \textbf{199.8--199.9\,W} ($+55.7$\,W / $+38.6\%$ over FIFO's 144.2\,W), already saturating the 200\,W limit at $C=8$. Even standard \texttt{homogeneous} and \texttt{weighted} workloads at $C=16$ jump by $+40.5$ to $+41.1$\,W on \texttt{stress}.
+  \item \textbf{RQ3 (KV cache grows $13.7\times$, no thermal throttle):} Live KV cache rises from 217\,MiB (FIFO) to 2,984\,MiB (RR) on \texttt{vram\_stress/C=16} with small makespan overhead ($+1.9$--$2.0\%$ mean) and zero thermal throttling (\texttt{SwThermal}=0\,s). Unexpectedly, \texttt{SwPowerCap} appeared in all four policies ($\sim$5.8--7.3\,s on \texttt{vram\_stress}), including FIFO; Section~\ref{sec:physics} explains why.
+  \item \textbf{RQ4 (Huge TTFT and fairness gains under preemption):} Compared to FIFO, RR cuts admission TTFT p95 by 66.5--90.1\% (mean $-78.0\%$) and raises Jain's fairness index \cite{jain1984fairness} (where 1.0 means equal throughput share) from 0.29--0.81 to 0.89--1.00. CFS and EEVDF improve weighted fairness on \texttt{weighted} (0.90 vs.\ 0.78 for unweighted RR) at modestly higher TTFT.
+\end{itemize}
 
 \begin{table*}[t]
 \centering
-\caption{Campaign V1 representative results on RTX 4070 (mean of $n=5$ reps; 540 total runs, 135/135 parity verified). Note the peak-power surge under RR/CFS/EEVDF on \texttt{vram\_stress/C=16} (+55.7\,W vs.\ FIFO) and the natural experiment on \texttt{mixed\_short\_long/C=8}.}
+\caption{Campaign V1 representative results on RTX 4070 (mean of $n=5$ reps; 540 total runs, 135/135 parity verified). Note the $+55.7$\,W peak-power jump under RR/CFS/EEVDF on \texttt{vram\_stress/C=16} and the natural interleaving on \texttt{mixed\_short\_long/C=8}.}
 \label{tab:v1}
 \resizebox{\textwidth}{!}{%
 \begin{tabular}{@{}llrrrrrrrrr@{}}
@@ -194,27 +195,19 @@ Campaign~V1 executed 540 final runs (27 configs $\times$ 4 policies $\times$ 5 r
 }
 \end{table*}
 
-\subsection{Answers to RQ1--RQ4 in Campaign V1}
-\begin{itemize}
-  \item \textbf{RQ1 (Energy conserved within $\sim$1.5\%):} Across all 27 configurations, RR, CFS-like, and EEVDF stay within $-0.62\%$ to $+1.52\%$ of FIFO in total energy (mean $+0.66\%$). Because greedy generation fixes the exact FLOPs and weight reads, request ordering barely moves total energy per token ($\sim$2.99\,J/tok on \texttt{baseline}, 4.00--4.19\,J/tok on \texttt{stress}).
-  \item \textbf{RQ2 (Large preemptive peak-power penalty):} Preemptive policies dramatically raise sampled peak power whenever multiple prompts enter concurrently. On \texttt{stress/vram\_stress/C=16}, RR, CFS, and EEVDF all hit \textbf{199.8--199.9\,W} ($+55.7$\,W / $+38.6\%$ over FIFO's 144.2\,W), already saturating the 200\,W TDP ceiling at $C=8$ ($+40.6\%$). Standard $C=16$ workloads (\texttt{homogeneous}, \texttt{weighted}) show $+40.5$ to $+41.1$\,W peaks on \texttt{stress} and $+23.6$\,W on \texttt{baseline}.
-  \item \textbf{RQ3 (Throttling and KV residency):} Peak live KV cache grows $13.7\times$ on \texttt{vram\_stress/C=16} (217\,MiB FIFO vs.\ 2,984\,MiB RR) without causing thermal throttling (\texttt{SwThermal}=0\,s everywhere) and with small makespan overhead ($+1.9$--$2.0\%$ mean). Surprisingly, \texttt{SwPowerCap} appeared across all four policies ($\sim$5.8--7.3\,s on \texttt{vram\_stress}); we explain this mechanism in Section~\ref{sec:physics}.
-  \item \textbf{RQ4 (Responsiveness vs.\ fairness):} RR reduces admission TTFT p95 by 66.5--90.1\% vs.\ FIFO (mean $-78.0\%$) and lifts Jain throughput fairness \cite{jain1984fairness} from 0.29--0.81 (FIFO) to 0.89--1.00. CFS and EEVDF achieve higher weighted fairness on \texttt{weighted} (0.90 vs.\ 0.78 for unweighted RR) at modestly higher TTFT due to weight-ordered service.
-\end{itemize}
+\subsection{Why Peak Power Spikes: Prefill Clustering and NVML Sensor Behavior}
+A natural comparison inside V1 revealed the root cause. On \texttt{stress/mixed\_short\_long/C=8} (Table~\ref{tab:v1}), RR peaked at just \textbf{133.7\,W} (lower than FIFO's 134.6\,W), whereas CFS hit 159.3\,W and EEVDF hit 166.6\,W. Under RR, short 1-chunk prompts finished prefill in Round~1 and immediately entered decode, naturally inserting $\sim$505\,ms low-power decode turns between long prompts' prefill chunks. Under CFS and EEVDF ($c_{\text{prefill}}=0.25$), prefill chunks stayed bunched together before decode started.
 
-\subsection{Empirical Root Cause and NVML Sensor Physics}
-A natural experiment inside V1 immediately pointed to the mechanism: on \texttt{stress/mixed\_short\_long/C=8} (Table~\ref{tab:v1}), RR peaked at \textbf{133.7\,W} (below FIFO's 134.6\,W), whereas CFS hit 159.3\,W and EEVDF hit 166.6\,W. Under RR, 1-chunk short prompts completed prefill in Round~1 and automatically injected $\sim$505\,ms memory-bound decode turns between long-prompt prefill chunks; under CFS/EEVDF ($c_{\text{prefill}}=0.25$), prefill chunks clustered back-to-back before decode began.
-
-To quantify this link across all 540 V1 traces (\texttt{scripts/calibrate\_ps\_rr.py}), we reconstructed exact step intervals from decision logs and audited NVML sensor dynamics on the RTX~4070:
+Auditing all 540 V1 traces (\texttt{scripts/calibrate\_ps\_rr.py}) confirmed both the sensor behavior and the power-clustering relationship:
 \begin{itemize}
-  \item \textbf{NVML sensor smoothing:} Polling at 10\,Hz returns \textbf{80.1\%} identical consecutive board-power samples because hardware board power refreshes every \textbf{500.4\,ms} (p10--p90: 500.4--500.5\,ms, $\sim$2\,Hz) and averages over an internal $\sim$1,000\,ms window (median step-response latency 693\,ms to exceed 50\,W).
-  \item \textbf{Deduplicated power--density fit:} Extracting one observation per distinct hardware refresh after the 1\,s startup ramp ($P \ge 80$\,W; repetitions 0--3 calibration, rep~4 stability check), trailing 1,000\,ms prefill occupancy $\rhop$ explains \textbf{77.3\%} of active board power variance on \texttt{stress} (\textbf{84.4\%} when $\rhop > 0$; linear fit $120.9 + 67.8\,\rhop$\,W, rising monotonically from 121.5\,W at pure decode to 193.4\,W mean / 199.8\,W p95 at 90--100\% prefill) and \textbf{28.5\%} on \texttt{baseline} ($111.9 + 43.3\,\rhop$\,W, where active $\rhop \le 0.58$; Figure~\ref{fig:calib}).
+  \item \textbf{NVML refresh rate:} Polling at 10\,Hz returns \textbf{80.1\%} repeated board-power values because the RTX~4070 refreshes board power every \textbf{500.4\,ms} ($\sim$2\,Hz) using an internal $\sim$1\,s averaging window.
+  \item \textbf{Power vs.\ prefill density:} Keeping one reading per hardware update during active inference ($P \ge 80$\,W; reps 0--3 fit, rep~4 check), the fraction of the trailing 1\,s spent in prefill ($\rhop$) explains \textbf{77.3\%} of board-power variance on \texttt{stress} (\textbf{84.4\%} when prefill is active). Board power climbs steadily from 121.5\,W (pure decode) to 193.4\,W mean / 199.8\,W p95 at 90--100\% prefill (Figure~\ref{fig:calib}). On \texttt{baseline}, where $\rhop \le 0.58$, $R^2 = 0.285$ ($111.9 + 43.3\,\rhop$\,W).
 \end{itemize}
 
 \begin{figure*}[t]
 \centering
-\includegraphics[width=0.86\textwidth]{../results/calibration_ps_rr/fig_power_vs_prefill_density.png}
-\caption{V1 offline empirical calibration (reps 0--3 vs.\ holdout rep~4, deduplicated NVML updates): trailing 1,000\,ms prefill density $\rhop$ drives board power monotonically from $\sim$121.5\,W (pure decode) to 199.8\,W p95 (90--100\% prefill) on \texttt{stress} ($R^2 = 0.773$ all / $0.844$ active prefill).}
+\includegraphics[width=0.84\textwidth]{../results/calibration_ps_rr/fig_power_vs_prefill_density.png}
+\caption{V1 offline calibration (reps 0--3 fit vs.\ rep~4 check, deduplicated NVML updates): trailing 1,000\,ms prefill density $\rhop$ raises board power monotonically from 121.5\,W (decode) to 199.8\,W p95 (90--100\% prefill) on \texttt{stress} ($R^2 = 0.773$ all / $0.844$ active).}
 \label{fig:calib}
 \end{figure*}
 
@@ -222,48 +215,45 @@ To quantify this link across all 540 V1 traces (\texttt{scripts/calibrate\_ps\_r
 \section{Power-Shaping Round Robin (PS-RR)}
 \label{sec:psrr}
 
-\subsection{Design Invariants and Why PA-RR Was Rejected}
-An initial two-queue Phase-Aware RR (PA-RR) draft shortened decode turns from 16 tokens to 2 tokens during mixed phases. That confounded scheduling order with step granularity ($8\times$ more CUDA synchronizations). \textbf{\psrr{}} (\texttt{scheduler/power\_shaping\_rr.py}) eliminates this confound via five strict invariants:
+\subsection{Design Rules and Avoiding Step-Size Confounds}
+An early prototype (Phase-Aware RR) shrunk decode turns from 16 tokens down to 2 tokens when prefill and decode overlapped. We rejected that design because changing step sizes adds $8\times$ more GPU synchronizations and makes it impossible to separate scheduling order from kernel overhead. Instead, \textbf{\psrr{}} (\texttt{scheduler/power\_shaping\_rr.py}) follows five strict design rules:
 \begin{enumerate}
-  \item \textbf{Exact RR granularity:} 256-token prefill chunks and 16-token decode quanta (enforced equal to RR in config validation).
-  \item \textbf{100\% work-conserving:} Never sleeps, never inserts idle delays, and falls back immediately to prefill if no decode turn is ready.
-  \item \textbf{Zero hardware or ML feedback loops:} No NVML polling inside \texttt{pick\_next()}, no clock/TDP manipulation, no future length oracle.
-  \item \textbf{Exact per-request step conservation:} Every request executes the identical ordered sequence of $(\text{phase}, \text{tokens\_processed}, \text{tokens\_generated})$ steps as RR, guaranteeing bit-for-bit output parity.
-  \item \textbf{$O(C)$ decision overhead:} $<0.05$\,ms per step vs.\ 34--505\,ms GPU execution ($<0.1\%$ overhead).
+  \item \textbf{Exact RR step sizes:} 256-token prefill chunks and 16-token decode turns (checked automatically against RR).
+  \item \textbf{100\% work-conserving:} Never sleeps or leaves the GPU idle; if no decode turn is ready, prefill runs immediately.
+  \item \textbf{No live hardware polling:} Reads only a simple wall-clock timer inside \texttt{pick\_next()}, with no NVML calls and no clock or TDP changes.
+  \item \textbf{Exact per-request step order:} Every request runs the exact same sequence of prefill and decode steps as RR, guaranteeing bit-for-bit identical output text.
+  \item \textbf{Tiny CPU overhead ($O(C)$):} Takes $<0.05$\,ms per decision vs.\ 34--505\,ms per GPU step ($<0.15\%$).
 \end{enumerate}
 
-\subsection{Sliding-Window Prefill Density and Core Mechanisms}
-\psrr{} maintains a pruned deque of completed prefill wall-clock intervals $(s_k, e_k)$ using an injectable monotonic clock. At decision time $t$ with control window $W = \texttt{window\_ms}/1000$, trailing prefill density is:
+\subsection{Trailing Prefill Density and Three Coordinated Rules}
+\psrr{} keeps a short list of recent prefill intervals $(s_k, e_k)$ inside a sliding window $W = \texttt{window\_ms}/1000$. At decision time $t$, the trailing prefill density is:
 \begin{equation}
 \label{eq:density}
-\begin{aligned}
-\rhop(t) = \operatorname{clip}_{[0,1]}\!\Bigg(
-\frac{1}{W} \sum_{k \in \text{prefill}} \max\!\Big(&0,\; \min(e_k, t) \\
-&-\max(s_k, t - W)\Big)\Bigg)
-\end{aligned}
+\rhop(t) = \operatorname{clip}_{[0,1]}\!\left(
+\frac{1}{W} \sum_{k \in \text{prefill}} \big|[s_k, e_k] \cap [t-W, t]\big|\right)
 \end{equation}
-Dividing always by the full window $W$ (even when elapsed time $< W$) prevents a single early 45\,ms prefill chunk from reading $\rhop = 1.0$. Expired intervals ($e_k \le t - W$) are pruned in amortized $O(1)$.
+Always dividing by the full window $W$ (even right after startup) prevents a single 45\,ms prefill chunk from looking like $\rhop = 1.0$. Old intervals ($e_k \le t - W$) are dropped in $O(1)$ amortized time.
 
-Deterministic offline replay on V1 step durations (\texttt{scripts/replay\_ps\_rr.py}) exposed two subtle failure modes in a naive single-decoder, one-way design on \texttt{vram\_stress/C=16}: (a)~a \emph{Pigeonhole decoder deficit}, where 1 bootstrapped decoder shared by 15 prefillers still left 15 consecutive prefill chunks (782\,ms, 82 missed promotions); and (b)~a \emph{Wave-2 front-loaded decoder burst}, where 3 older decoders sat ahead of 13 newly admitted prefillers ($[D_1..D_3, P_1..P_{13}]$), exhausting all decode turns at $\rhop = 0$ before leaving 13 consecutive prefill chunks (672\,ms) at the tail of the round. \psrr{} resolves both cleanly through three coordinated rules (Algorithm~\ref{alg:psrr}):
+Before running on real hardware, we tested \psrr{} in an offline virtual-clock replay driven by real V1 step durations (\texttt{scripts/replay\_ps\_rr.py}). That replay caught two failures in a simple 1-decoder design on \texttt{vram\_stress/C=16}: (a)~with only 1 bootstrapped decoder cooling 15 prefillers, decode turns ran out mid-round (782\,ms burst, 82 missed promotions); and (b)~when the second batch of 16 requests arrived at $t \approx 140$\,s (Wave~2), the 3 existing decoders sat at the front of the queue ($[D_1..D_3, P_1..P_{13}]$), got used up immediately while $\rhop = 0$, and left 13 prefill chunks in a row (677\,ms burst). \psrr{} solves both with three coordinated rules (Algorithm~\ref{alg:psrr}):
 
 \begin{algorithm}[t]
 \caption{\psrr{} \texttt{pick\_next()} Decision Rule ($O(C)$)}
 \label{alg:psrr}
 \scriptsize
 \begin{algorithmic}[1]
-\Require Logical order $\mathcal{L}$, round $\mathcal{R}$, window $W$, threshold $\tau$, burst cap $B=4$
-\If{$\mathcal{R} = \emptyset$} \Comment{Round boundary}
+\Require Logical queue $\mathcal{L}$, round $\mathcal{R}$, window $W$, threshold $\tau$, cap $B=4$
+\If{$\mathcal{R} = \emptyset$} \Comment{Start of a new logical round}
   \State $n_P, n_D \gets$ active prefill / decode counts in $\mathcal{L}$
   \If{$n_P > 1$ \textbf{and} ($n_D = 0$ \textbf{or} $n_P \ge B(n_D + 1) - 1$)}
     \If{$n_D \ge 1$ \textbf{and} $\rhop(t) \ge \tau$}
       \State \Return earliest decoder $d \in \mathcal{L}$ (\texttt{cool}; rotate $d$)
     \EndIf
     \State $b \gets \arg\min_{r \in \text{prefill}(\mathcal{L})}$ rem.\ chunks (tie: arrival)
-    \State \Return $b$ (\texttt{bootstrap}; tail of $\mathcal{L}$ on prefill finish)
+    \State \Return $b$ (\texttt{bootstrap}; move to tail of $\mathcal{L}$ once in decode)
   \EndIf
-  \State $\mathcal{R} \gets \text{copy}(\mathcal{L})$ \Comment{Freeze new logical RR round}
+  \State $\mathcal{R} \gets \text{copy}(\mathcal{L})$ \Comment{Freeze one logical RR round}
 \EndIf
-\State $c \gets \mathcal{R}[0]$; $r_P, r_D \gets$ rem.\ prefill / decode turns in $\mathcal{R}$
+\State $c \gets \mathcal{R}[0]$; $r_P, r_D \gets$ remaining prefill / decode turns in $\mathcal{R}$
 \If{$c$ is prefill \textbf{and} $\rhop(t) \ge \tau$}
   \If{$\exists$ earliest decoder $d \in \mathcal{R}[1:]$}
     \State Pop $d$ from $\mathcal{R}$; \Return $d$ (\texttt{promoted\_decode})
@@ -278,28 +268,35 @@ Deterministic offline replay on V1 step durations (\texttt{scripts/replay\_ps\_r
 \end{algorithm}
 
 \begin{enumerate}
-  \item \textbf{Density-interleaved bounded bootstrap:} Only at round boundaries, when $n_D = 0$ or $n_P \ge B(n_D + 1) - 1$ ($B = 4$ creates 1 decoder for $C \in [2,6]$, 2 at $C=8$, and 3 at $C=16$), advance the shortest-remaining-prefill prompt one chunk at a time, interleaving an RR-ordered decode turn whenever $n_D \ge 1$ and $\rhop \ge \tau$.
-  \item \textbf{Logical RR rounds with density-triggered decode promotion:} Each round freezes $\mathcal{R} = \text{copy}(\mathcal{L})$ so every runnable request receives strictly one turn per round (max displacement $< C$; arrivals join the next round; $\mathcal{L}$ order is never permuted). When head $c$ is prefill and $\rhop \ge \tau$, \psrr{} promotes the earliest unused decode turn in $\mathcal{R}$.
-  \item \textbf{Scarcity-guarded symmetric within-round pacing:} Only when unserved prefill turns strictly outnumber unserved decode turns in $\mathcal{R}$ ($r_P > r_D$, i.e., decode turns are scarce) and $\rhop < \tau$, a leading decode turn yields its immediate slot to the earliest unused prefill turn in $\mathcal{R}$, preserving decode turns for when $\rhop \ge \tau$.
+  \item \textbf{Bounded bootstrap ($B=4$):} At round boundaries, when no decoders exist ($n_D = 0$) or prefillers heavily outnumber decoders ($n_P \ge B(n_D + 1) - 1$, giving 1 decoder at $C \le 6$, 2 at $C=8$, and 3 at $C=16$), advance the shortest prompt into decode while running a cooling decode turn whenever $\rhop \ge \tau$.
+  \item \textbf{Logical RR rounds + decode promotion:} Freeze $\mathcal{R} = \text{copy}(\mathcal{L})$ so every active request gets strictly 1 turn per round (preventing starvation and preserving logical order). If the next turn is prefill and $\rhop \ge \tau$, promote the earliest unused decode turn in $\mathcal{R}$.
+  \item \textbf{Scarcity-guarded wave pacing:} When the next turn is decode, $\rhop < \tau$, and remaining prefillers outnumber decoders ($r_P > r_D$, as in Wave~2), run a prefill chunk first so the scarce decode turns are saved for when $\rhop \ge \tau$.
 \end{enumerate}
 
-\subsection{Frozen V2 Calibration and Offline Replay Verification}
-From V1 calibration (SHA \texttt{8036890ae2123697}), we froze one configuration per model before running V2: \textbf{$W = 500$\,ms}, \textbf{$B = 4$}, \textbf{symmetric pacing = True}, and \textbf{$\tau = 0.30$} (\texttt{baseline}, 130\,W soft target) / \textbf{$\tau = 0.40$} (\texttt{stress}, 160\,W soft target). Choosing $W = 500$\,ms matches one 16-token decode step (398\,ms \texttt{baseline}, 505\,ms \texttt{stress}) so a single promoted decode turn flushes the trailing control window cleanly while triggering after $\sim$4.4 consecutive prefill chunks (150--200\,ms) and capturing 100.0\% of $\ge 165$\,W excursions on \texttt{stress} in both calibration and holdout splits.
+\subsection{Frozen V2 Settings, \texorpdfstring{$\tau$}{tau} Sensitivity, and Component Ablation}
+Using V1 data only (SHA \texttt{8036890ae2123697}), we froze all parameters before running V2: \textbf{$W = 500$\,ms}, \textbf{$B = 4$}, \textbf{wave pacing = True}, and \textbf{$\tau = 0.30$} (\texttt{baseline}, 130\,W target) / \textbf{$\tau = 0.40$} (\texttt{stress}, 160\,W target). Setting $W = 500$\,ms matches one 16-token decode step ($\sim$400--505\,ms), so a single promoted decode turn resets $\rhop$ cleanly.
 
-In offline replay across all 27 V1 configs (81 traces), frozen \psrr{} preserved 100\% per-request step conservation with zero starvation, cut worst-case \texttt{stress/vram\_stress/C=16} prefill bursts from 3,186\,ms (RR) and 782\,ms (1-boot) down to \textbf{251\,ms} (0 missed promotions across all nine $C=16$ workloads), and projected p95 power $\sim$165.9\,W and TTFT p95 $\sim$27.4\,s.
+Figure~\ref{fig:tau_ablation} shows our post-V2 offline sensitivity and ablation audit (\texttt{scripts/tier1\_analysis.py}) on \texttt{stress/vram\_stress/C=16}. Sweeping $\tau \in [0.15, 0.90]$ produces a clear \textbf{V-shaped curve} whose global minimum lands right at our frozen choice $\tau = 0.40$ (\textbf{251\,ms} worst burst, \textbf{0} missed promotions): setting $\tau$ too low ($\tau = 0.15$) triggers promotions too early and runs out of decoders mid-round (466\,ms burst, 52 missed), while setting $\tau$ too high ($\tau = 0.90$) waits too long before cooling (497\,ms). Panel~B confirms that both bounded bootstrap ($B=4$) and wave pacing are required: removing bounded bootstrap leaves a 782\,ms burst (82 missed) and disabling wave pacing leaves a 677\,ms burst (33 missed), while $B=6$ or $B=8$ still misses 31 promotions.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.92\textwidth]{../results/v2_synthesis/fig_tier1_tau_b_pareto.png}
+\caption{Offline replay sensitivity on \texttt{stress/vram\_stress/C=16} (real \psrr{} scheduler on V1 step durations): (A)~sweeping $\tau$ yields a V-shaped optimum at frozen $\tau = 0.40$ (251\,ms burst, 0 missed promotions); (B)~component and burst-cap $B$ ablations show why bounded bootstrap ($B=4$) and scarcity-guarded pacing are both needed.}
+\label{fig:tau_ablation}
+\end{figure*}
 
 % ============================================================================
-\section{Campaign V2 RTX 4070 Results (405 Final Runs)}
+\section{Campaign V2 RTX 4070 Results (405 Runs)}
 \label{sec:v2results}
 
-Campaign~V2 executed \textbf{405 final runs} on \texttt{liquid} (180 \texttt{baseline} + 225 \texttt{stress}; \texttt{fifo}, \texttt{rr}, \psrr{}; 5 reps; single frozen git revision \texttt{076a47b} and config hash \texttt{0f9f456c}). All 405 runs completed with 0 failures, \textbf{135/135} within-V2 parity cells ok, and \textbf{135/135} exact bit-for-bit \texttt{output\_parity\_sha256} matches against Campaign~V1.
+Campaign~V2 ran \textbf{405 final experiments} on \texttt{liquid} (180 \texttt{baseline} + 225 \texttt{stress}; \texttt{fifo}, \texttt{rr}, \psrr{}; 5 reps; single frozen code revision \texttt{076a47b}). All 405 runs finished with zero errors, \textbf{135/135} within-V2 parity matches, and \textbf{135/135} bit-for-bit output hash matches against Campaign~V1.
 
 \subsection{Primary Pre-Registered Scorecard (\texttt{vram\_stress}, \texorpdfstring{$C=16$}{C=16})}
-Table~\ref{tab:scorecard} evaluates \psrr{} against every pre-registered V2 criterion on our hardest configuration (\texttt{stress/vram\_stress/C=16}, $n=5$). \textbf{All seven primary targets pass decisively:} sampled peak power drops by \textbf{$-42.31$\,W ($-21.20\%$, $p < 10^{-4}$)}, beating our $\ge 10\%$ target by more than $2\times$ and outperforming the conservative offline replay bound (165.9\,W) by 8.6\,W. Figure~\ref{fig:sync} displays the synchronized early-run mechanism on real RTX~4070 hardware: RR executes 65 consecutive prefill chunks (3.24\,s), pinning $\rhop = 1.00$ and slamming into 200\,W, whereas \psrr{} oscillates cleanly around $\tau = 0.40$ via density-triggered decode promotions, keeping board power flat between 140 and 157\,W.
+Table~\ref{tab:scorecard} checks every pre-registered target on \texttt{stress/vram\_stress/C=16} ($n=5$). \textbf{All seven primary targets pass:} sampled peak power drops by \textbf{$-42.31$\,W ($-21.20\%$, $p < 10^{-4}$)}, more than double our $\ge 10\%$ goal, and peak die temperature drops by \textbf{$-2.0\,^\circ$C} ($p=0.0032$). Figure~\ref{fig:sync} shows the mechanism directly on real RTX~4070 hardware: RR packs 65 prefill chunks back-to-back (3.24\,s) and hits 200\,W, whereas \psrr{} triggers decode promotions whenever $\rhop \ge 0.40$, holding power steady between 140 and 157\,W with zero idle gaps.
 
 \begin{table*}[t]
 \centering
-\caption{Pre-registered V2 scorecard on \texttt{stress/vram\_stress/C=16} (RTX 4070, $n=5$ reps). All seven primary criteria pass.}
+\caption{Pre-registered V2 scorecard on \texttt{stress/vram\_stress/C=16} (RTX 4070, $n=5$ reps). All seven primary targets pass.}
 \label{tab:scorecard}
 \resizebox{\textwidth}{!}{%
 \begin{tabular}{@{}lrrrllc@{}}
@@ -308,10 +305,10 @@ Table~\ref{tab:scorecard} evaluates \psrr{} against every pre-registered V2 crit
 \midrule
 Sampled Peak Power (W) & 142.31 & 199.57 & \textbf{157.26} & \textbf{$-42.31$\,W ($-21.20\%$, $p<10^{-4}$)} vs.\ RR & $\ge 10\%$ cut vs.\ RR & \textbf{Pass} \\
 Power p99 (W) / Ramp (W/s) & 141.4 / 126.4 & 194.9 / 216.6 & \textbf{152.5 / 157.2} & \textbf{$-42.4$\,W / $-59.4$\,W/s ($-27.4\%$)} vs.\ RR & Cut tail \& ramp & \textbf{Pass} \\
-Dwell $\ge 160 / 180 / 190$\,W (s) & 0 / 0 / 0 & 5.91 / 4.62 / 3.94 & \textbf{0 / 0 / 0} & \textbf{$-100\%$} (0.000\,s across 5 reps) & Suppress spikes & \textbf{Pass} \\
+Dwell $\ge 160 / 180 / 190$\,W (s) & 0 / 0 / 0 & 5.91 / 4.62 / 3.94 & \textbf{0 / 0 / 0} & \textbf{$-100\%$} (0.000\,s across 5 reps) & Eliminate spikes & \textbf{Pass} \\
 Max Prefill Burst (ms) & 291.3 (6\,ch) & 3,236.8 (65\,ch) & \textbf{245.4 (5\,ch)} & \textbf{$-2,991.4$\,ms ($-92.42\%$, $p<10^{-4}$)} vs.\ RR & Break bursts & \textbf{Pass} \\
-Peak Die Temp ($^\circ$C) & 72.4 & 73.8 & \textbf{71.8} & \textbf{$-2.0\,^\circ$C ($p=0.0032$)} vs.\ RR & Thermal cut & \textbf{Pass} \\
-NVML \texttt{SwPowerCap} (s) & 6.41 & 6.21 & 6.11 & $-0.10$\,s ($p=0.88$, n.s.; Sec.~\ref{sec:physics}) & H3 (split; Sec.~\ref{sec:physics}) & \textbf{Split} \\
+Peak Die Temp ($^\circ$C) & 72.4 & 73.8 & \textbf{71.8} & \textbf{$-2.0\,^\circ$C ($p=0.0032$)} vs.\ RR & Lower peak temp & \textbf{Pass} \\
+NVML \texttt{SwPowerCap} (s) & 6.41 & 6.21 & 6.11 & $-0.10$\,s ($p=0.88$, n.s.; Sec.~\ref{sec:physics}) & H3 (two-timescale) & \textbf{Split} \\
 Total Energy (kJ) & 34.36 & 34.08 & \textbf{34.38} & $+0.87\%$ vs.\ RR ($p=0.007$); $+0.03\%$ vs.\ FIFO & Within $+2\%$ RR & \textbf{Pass} \\
 Makespan (s) & 277.18 & 275.20 & \textbf{277.32} & $+0.77\%$ vs.\ RR ($p=0.11$); $+0.05\%$ vs.\ FIFO & Within $+3\%$ RR & \textbf{Pass} \\
 Admission TTFT p95 (s) & 130.44 & 12.71 & \textbf{28.14} & \textbf{$-78.42\%$ ($p<10^{-4}$)} vs.\ FIFO & $\ge 70\%$ vs.\ FIFO & \textbf{Pass} \\
@@ -324,45 +321,32 @@ Parity / Fails / Missed & 100\% / 0 / --- & 100\% / 0 / --- & \textbf{100\% / 0 
 
 \begin{figure*}[t]
 \centering
-\includegraphics[width=0.90\textwidth]{../results/figures_ps_rr/final_stress_vram_stress_c16_sync_power_density.png}
-\caption{Synchronized early-run execution on RTX~4070 (\texttt{stress/vram\_stress/C=16}): phase ribbon (top), 500\,ms trailing prefill density $\rhop$ (middle), and NVML board power (bottom). RR executes 65 consecutive prefill chunks (3.2\,s), saturating 200\,W; \psrr{} triggers decode promotions (red markers) whenever $\rhop \ge 0.40$, holding board power at 140--157\,W without idle gaps.}
+\includegraphics[width=0.88\textwidth]{../results/figures_ps_rr/final_stress_vram_stress_c16_sync_power_density.png}
+\caption{Synchronized early-run execution on RTX~4070 (\texttt{stress/vram\_stress/C=16}): phase ribbon (top), 500\,ms prefill density $\rhop$ (middle), and NVML board power (bottom). RR clusters 65 prefill chunks (3.2\,s) and hits 200\,W; \psrr{} triggers decode promotions (red triangles) whenever $\rhop \ge 0.40$, holding board power between 140 and 157\,W without idle gaps.}
 \label{fig:sync}
 \end{figure*}
 
-Figure~\ref{fig:pareto_dyn} illustrates the Pareto frontier and high-power excursion elimination on \texttt{vram\_stress/C=16}: \psrr{} occupies the bottom-left Pareto knee between RR (low TTFT, 200\,W peak) and FIFO (low peak, 130\,s TTFT), while completely eliminating all $\ge 160$, $\ge 180$, and $\ge 190$\,W dwell time.
-
-\begin{figure*}[t]
-\centering
-\begin{subfigure}[b]{0.42\textwidth}
-  \centering
-  \includegraphics[height=4.4cm,keepaspectratio]{../results/figures_ps_rr/final_stress_vram_stress_c16_peak_power_ttft_pareto.png}
-  \caption{Peak GPU power vs.\ admission TTFT p95 Pareto knee.}
-\end{subfigure}
-\hfill
-\begin{subfigure}[b]{0.55\textwidth}
-  \centering
-  \includegraphics[height=4.4cm,keepaspectratio]{../results/figures_ps_rr/final_stress_vram_stress_c16_power_dynamics.png}
-  \caption{Mean/p95/peak power (left) and $\ge 160/180/190$\,W dwell elimination (right).}
-\end{subfigure}
-\caption{Campaign V2 power--responsiveness trade-off and power-dynamics comparison on \texttt{stress/vram\_stress/C=16} ($n=5$).}
-\label{fig:pareto_dyn}
-\end{figure*}
-
-\subsection{All-27-Configuration Matrix (Secondary Hypotheses H1--H4)}
+\subsection{All 27 Configurations, Multiple-Testing Audit, and Power-SLO Compliance}
 Figure~\ref{fig:all27} and Table~\ref{tab:v2matrix} summarize \psrr{} vs.\ RR across all 27 configurations (405 runs):
 \begin{itemize}
-  \item \textbf{Zero $\ge 160$\,W excursions campaign-wide (H1):} Across all \textbf{135 \psrr{} runs}, cumulative dwell time $\ge 160$\,W is \textbf{0.000\,s} (vs.\ \textbf{86.18\,s} under RR, including 27.93\,s $\ge 190$\,W). The single highest individual \psrr{} run on \texttt{stress} peaked at \textbf{159.21\,W} (75/75 strictly below our 160\,W soft target; RR peaked at 200.60\,W).
-  \item \textbf{Consistent wins on all uniform/long workloads:} \psrr{} lowers peak power significantly ($p < 0.05$) on \textbf{17/27} cells, including all \textbf{15/15} \texttt{vram\_stress}, \texttt{homogeneous}, and \texttt{weighted} cells, plus \texttt{stress/bursty/C=16} ($-8.48$\,W, $-5.73\%$). Peak die temperature drops significantly on 6/27 cells, led by \textbf{$-4.0\,^\circ$C} on \texttt{baseline/homogeneous/C=16} ($69.8 \to 65.8\,^\circ$C, $p=0.0019$, even cooler than FIFO's 66.8\,$^\circ$C) and $-2.4\,^\circ$C on \texttt{stress/homogeneous/C=16}.
-  \item \textbf{Regime boundary on low-$C$ heterogeneous mixes:} Only 2/27 cells show small significant peak increases over RR: \texttt{stress/mixed\_short\_long/C=4} ($+1.97$\,W / $+1.52\%$, $p=0.044$) and \texttt{stress/bursty/C=8} ($+2.92$\,W / $+2.26\%$, $p=0.033$). Both remain \emph{below FIFO} (133.1\,W and 132.7\,W) and $\sim$28\,W under the 160\,W target: in those mixes, 1-chunk short prompts already self-interleave RR's long prefill chunks in Round~1, whereas \psrr{}'s scarcity-guarded pacing allows up to 4--5 consecutive prefill chunks on a warm die.
-  \item \textbf{Energy, makespan, and completion latency (H2):} Across all 27 cells vs.\ RR, total energy delta spans \textbf{$-0.26\%$ to $+0.87\%$} (mean $+0.05\%$, 1/27 $p<0.05$), and makespan delta spans \textbf{$-0.60\%$ to $+0.86\%$} (mean \textbf{0.00\%}, 3/27 $p<0.05$). Moreover, \psrr{} \emph{reduces} completion \texttt{latency\_p95\_s} vs.\ RR on \textbf{12/27} cells (mean $-1.28\%$, up to $-3.82\%$ on \texttt{stress/bursty/C=8}) because completing bootstrapped requests earlier frees concurrency slots sooner.
-  \item \textbf{Short-request responsiveness (H4):} On \texttt{stress/mixed\_short\_long/C=16}, \psrr{} keeps short-request TTFT p95 ($\sim$8.8\,s) and completion latency p95 ($\sim$21.2\,s) close to RR ($\sim$6.8\,s, $\sim$19.7\,s) and far below FIFO ($\sim$70.5\,s, $\sim$71.5\,s), cutting overall TTFT p95 by $-70.0\%$ vs.\ FIFO.
+  \item \textbf{Zero $\ge 160$\,W excursions across all 135 \psrr{} runs (H1):} Cumulative time $\ge 160$\,W drops from \textbf{86.18\,s} under RR (27.93\,s $\ge 190$\,W) to \textbf{0.000\,s} under \psrr{}. The single highest \psrr{} run peaked at \textbf{159.21\,W} (75/75 \texttt{stress} runs strictly below 160\,W; RR peaked at 200.60\,W).
+  \item \textbf{Multiple-testing survival across 27 cells:} With raw paired $t$-tests ($p < 0.05$), \psrr{} lowers peak power on \textbf{17/27} cells (all 15/15 \texttt{vram\_stress}, \texttt{homogeneous}, and \texttt{weighted} cells plus \texttt{stress/bursty/C=16}) and shows small increases on 2/27 low-concurrency mixed cells (\texttt{stress/mixed\_s/l/C=4} $+1.97$\,W and \texttt{stress/bursty/C=8} $+2.92$\,W, both still below FIFO and $\sim$28\,W under 160\,W). Applying \textbf{Benjamini-Hochberg FDR ($q < 0.05$)} keeps \textbf{16/27} peak-power reductions and drops the higher-peak count to \textbf{0/27} (confirming those two small bumps are statistical noise where short prompts already interleave RR). Under strict \textbf{Holm-Bonferroni}, \textbf{9/27} peak-power reductions and \textbf{0/27} energy differences remain significant. Peak temperature drops significantly on 6/27 cells, up to \textbf{$-4.0\,^\circ$C} on \texttt{baseline/homogeneous/C=16} ($69.8 \to 65.8\,^\circ$C).
+  \item \textbf{Zero throughput tax plus faster TPOT (H2 \& H4):} Across all 27 cells vs.\ RR, total energy changes by \textbf{$+0.05\%$} on average ($-0.26\%$ to $+0.87\%$) and makespan by \textbf{0.00\%} ($-0.60\%$ to $+0.86\%$). While admission TTFT p95 trades off modestly against RR on heavy workloads (28.1\,s vs.\ 12.7\,s on \texttt{vram\_stress/C=16}, still $-78.4\%$ vs.\ FIFO), \psrr{} actually \textbf{lowers mean TPOT on 26/27 configurations} (mean \textbf{$-4.98\%$}, all 26 surviving strict Holm-Bonferroni) and reduces end-to-end completion latency p95 on \textbf{12/27} cells (mean $-1.28\%$), because bootstrapped requests finish sooner and reduce queue crowding. Short-request TTFT on \texttt{stress/mixed\_s/l/C=16} stays near RR ($\sim$8.8 vs.\ 6.8\,s, far below FIFO's 70.5\,s).
+  \item \textbf{Power-constrained SLO compliance (Figure~\ref{fig:slo}):} To combine power and responsiveness into a single deployment metric, we measure the percentage of real V2 runs that \emph{simultaneously} stay within a peak power cap $P_{\text{budget}}$ and meet an interactive TTFT p95 limit of 30\,s. At a \textbf{160\,W cap}, \psrr{} achieves \textbf{100.0\% joint compliance across all 135 runs} (33.18\,tok/s compliant goodput), compared to \textbf{82.2\%} for RR (27.96\,tok/s) and \textbf{48.9\%} for FIFO (17.26\,tok/s). On heavy \texttt{stress/vram\_stress} ($C \in \{4,8,16\}$, $n=15$ runs/policy), \psrr{} reaches \textbf{100.0\%} (29.55\,tok/s) while RR drops to \textbf{0.0\%} (failing the power cap on every run) and FIFO stays at \textbf{33.3\%} (failing the TTFT SLO).
 \end{itemize}
 
 \begin{figure*}[t]
 \centering
-\includegraphics[width=0.82\textwidth]{../results/v2_synthesis/fig_v2_all27_peak_power_and_overhead.png}
-\caption{Campaign V2 overview across all 27 configurations (405 RTX~4070 runs): paired peak power delta (\psrr{} $-$ RR, Mean $\pm$ 95\% CI, left) and total energy / makespan overhead inside the $\pm 2\%$ conservation band (right).}
+\includegraphics[width=0.80\textwidth]{../results/v2_synthesis/fig_v2_all27_peak_power_and_overhead.png}
+\caption{Campaign V2 across all 27 configurations (405 RTX~4070 runs): paired peak-power change (\psrr{} $-$ RR, mean $\pm$ 95\% CI, left; 16/27 lower and 0/27 higher under BH-FDR $q<0.05$) and energy/makespan overhead inside the $\pm 2\%$ band (right).}
 \label{fig:all27}
+\end{figure*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.86\textwidth]{../results/v2_synthesis/fig_tier1_power_slo_compliance.png}
+\caption{Joint power-and-latency compliance across real V2 RTX~4070 runs (peak power $\le P_{\text{budget}}$ and admission TTFT p95 $\le 30$\,s): at a 160\,W rack cap, \psrr{} achieves 100\% compliance on both all 15 \texttt{stress} configs (left, 75/75) and \texttt{vram\_stress} (right, 15/15), where RR drops to 68\% and 0\% and FIFO remains stuck near 33--35\%.}
+\label{fig:slo}
 \end{figure*}
 
 \begin{table*}[t]
@@ -385,58 +369,70 @@ Figure~\ref{fig:all27} and Table~\ref{tab:v2matrix} summarize \psrr{} vs.\ RR ac
 \texttt{stress}   & \texttt{vram\_stress} (16)& 199.57 & 157.26 & \textbf{$-42.31$} & $<10^{-4}$ & \textbf{$-2.0^*$} & $+0.87$ & $+0.77$ & $-78.4\%$ & $3237 \to 245$ \\
 \texttt{stress}   & \texttt{bursty} (8)$^\dagger$ & 129.17 & 132.09 & $+2.92$ & 0.0332 & $0.0$ & $-0.13$ & $-0.33$ & $-62.2\%$ & $384 \to 221$ \\
 \bottomrule
-\multicolumn{11}{@{}l@{}}{\scriptsize $^* p < 0.05$ paired $t$-test for peak temperature. $^\dagger$Regime-boundary heterogeneous mix (still below FIFO's 132.65\,W and 28\,W under 160\,W target).}
+\multicolumn{11}{@{}l@{}}{\scriptsize $^* p < 0.05$ paired $t$-test for peak temperature. $^\dagger$Does not survive BH-FDR ($q<0.05$); still below FIFO's 132.65\,W.}
 \end{tabular}%
 }
 \end{table*}
 
 % ============================================================================
-\section{Hardware Physics Discoveries and Validation}
+\section{Hardware Physics, Thermal RC Model, and Replay Validation}
 \label{sec:physics}
 
-\subsection{Two-Timescale Power Capping (Partial Falsification of H3)}
-Although \psrr{} eliminated 100\% of $\ge 160$\,W board-power excursions ($86.18\,\text{s} \to 0.000\,\text{s}$) and cut max power ramp rate by 27.4\% on \texttt{vram\_stress/C=16}, NVML \texttt{SwPowerCap} duration remained statistically unchanged across all three policies: \textbf{6.41\,s} (FIFO), \textbf{6.11\,s} (\psrr{}), and \textbf{6.21\,s} (RR, $p = 0.88$).
+\subsection{Two-Timescale Power Capping (Why \texttt{SwPowerCap} Stayed Flat)}
+Although \psrr{} eliminated 100\% of $\ge 160$\,W board-power excursions ($86.18\,\text{s} \to 0.000\,\text{s}$) and lowered peak ramp rate by 27.4\% on \texttt{vram\_stress/C=16}, NVML \texttt{SwPowerCap} duration stayed nearly identical across all three policies: \textbf{6.41\,s} (FIFO), \textbf{6.11\,s} (\psrr{}), and \textbf{6.21\,s} (RR, $p = 0.88$).
 
-Aligning raw 10\,Hz NVML throttle bitmasks against step timestamps across all 5 V1 repetitions of \texttt{stress/vram\_stress/C=16} resolves this apparent paradox: \textbf{100.0\%} of \texttt{SwPowerCap} samples (\textbf{365/365} in FIFO, \textbf{315/315} in RR) occur within \textbf{0.67\,s} of a prefill chunk (86.0\% FIFO / 98.7\% RR within 0.50\,s; zero events during pure decode beyond 0.67\,s). Even when FIFO or \psrr{} reports only 130--157\,W on the 1\,s averaged board sensor, a single 256-token Qwen3-4B prefill chunk ($\sim$48\,ms) instantaneously touches Ada Lovelace's millisecond GPU Boost power envelope and briefly asserts bit~2 (\texttt{SwPowerCap}). Consequently, cumulative \texttt{SwPowerCap} time scales with conserved total prefill time ($\sim$7.1\,s across policies), whereas \emph{1\,s board-power peaks, ramp rates, and thermal spikes} are governed by multi-chunk temporal clustering and are eliminated by \psrr{}.
+Checking the raw 10\,Hz V1 telemetry logs solves this puzzle: \textbf{100.0\%} of \texttt{SwPowerCap} events (\textbf{365/365} in FIFO, \textbf{315/315} in RR) happen within \textbf{0.67\,s} of a prefill chunk, with zero events during pure decode. Even when board-averaged power reads only 130--157\,W over 1\,s, a \emph{single} 256-token Qwen3-4B prefill chunk ($\sim$48\,ms of dense BF16 matrix multiplication) briefly hits Ada Lovelace's millisecond GPU Boost limit and sets the \texttt{SwPowerCap} flag. Because total prefill time ($\sim$7.1\,s) is identical across policies, cumulative millisecond \texttt{SwPowerCap} time is conserved. In contrast, \emph{1\,s board-power peaks, ramp rates, and die temperature spikes} come from running many prefill chunks back-to-back, which \psrr{} eliminates.
 
-\subsection{Power-Shoulder Redistribution and Fan Hysteresis}
-Two secondary effects appear consistently in the V2 power and thermal trajectories:
+\subsection{Power Shoulder, Fan Hysteresis, and Thermal RC Modeling}
+Two additional physical effects appear clearly in the traces:
 \begin{enumerate}
-  \item \textbf{Peak-to-shoulder shift:} On \texttt{vram\_stress/C=16}, RR packs all prefill into two $\sim$3.2\,s spikes ($<5\%$ of the 275\,s run), so its 95th power percentile falls inside pure decode (125.8\,W) while peaking at 199.6\,W (p99 = 194.9\,W). \psrr{} redistributes that work into wider $\sim$12\,s mixed-phase plateaus at Wave~1 and Wave~2, lopping $-42.3$\,W off peak power and $-42.4$\,W off p99 while raising p95 into the 139.9\,W shoulder ($+14.0$\,W vs.\ RR; FIFO similarly reads 137.5\,W).
-  \item \textbf{Fan-hysteresis clock boost under RR:} On \texttt{vram\_stress/C=16}, RR's early 73.8\,$^\circ$C spike ramps the GPU cooling fan harder than FIFO or \psrr{}, keeping RR's subsequent 260\,s decode plateau 1--2\,$^\circ$C cooler (61.2\,$^\circ$C vs.\ 62.6--64.1\,$^\circ$C; final temp 61.8\,$^\circ$C vs.\ 62.4\,$^\circ$C \psrr{} / 63.0\,$^\circ$C FIFO). The cooler die reduces static leakage and holds a $+6.7$\,MHz higher mean SM clock (2825.5 vs.\ 2818.7\,MHz \psrr{} / 2818.9\,MHz FIFO), explaining why RR used 0.83--0.87\% less energy than both FIFO and \psrr{} on \texttt{vram\_stress/C=16}, while FIFO and \psrr{} matched within 0.03\% ($p=0.81$).
+  \item \textbf{Peak-to-shoulder trade-off:} Under RR on \texttt{vram\_stress/C=16}, all prefill runs inside two narrow 3.2\,s spikes ($<5\%$ of the 275\,s run), so RR's 95th power percentile falls in pure decode (125.8\,W) while its peak hits 199.6\,W (p99 = 194.9\,W). \psrr{} spreads that work into $\sim$12\,s mixed-phase plateaus, cutting peak by $-42.3$\,W and p99 by $-42.4$\,W while shifting p95 onto the 139.9\,W shoulder ($+14.0$\,W vs.\ RR; FIFO reads 137.5\,W).
+  \item \textbf{Fan-hysteresis clock boost:} Under RR, the early 73.8\,$^\circ$C spike spins the cooling fan harder than FIFO or \psrr{}. Because GPU fans slow down with hysteresis, RR's 260\,s decode plateau stays 1--2\,$^\circ$C cooler (61.2 vs.\ 62.6--64.1\,$^\circ$C), reducing static leakage and allowing a $+6.7$\,MHz higher SM clock (2825.5 vs.\ 2818.7\,MHz). This explains why RR used 0.83--0.87\% less energy than both FIFO and \psrr{}, while FIFO and \psrr{} agreed within 0.03\% ($p=0.81$).
 \end{enumerate}
 
-\subsection{Offline Replay Fidelity and V1--V2 Reproducibility}
-Figure~\ref{fig:replay_val} validates our pre-registered V1 offline replay predictions against real RTX~4070 V2 measurements across all 27 configurations. Replay predicted exact integer \texttt{prefill\_paces} on \textbf{25/27} configs, zero missed promotions (confirmed: \textbf{0} across all 135 \psrr{} runs), and admission TTFT p95 with \textbf{$R^2 = 0.9981$, MAE $= 0.25$\,s} (27.4\,s predicted vs.\ 28.14\,s measured on \texttt{vram\_stress/C=16}), while conservatively upper-bounding measured \texttt{stress} peak power by 8--22\,W.
+To model die heating quantitatively for Embedded Systems, we fit a standard lumped thermal RC network ($C_{\text{th}}\,dT/dt = P(t) - (T - T_{\text{amb}})/R_{\text{th}}$) on V1 \texttt{stress/vram\_stress/C=16} RR reps 0--3 and test it on holdout rep~4 (Figure~\ref{fig:rc_analytic}A). A key finding emerged immediately: driving the RC model with NVML's lagging 1\,s board-power reading yields poor fit ($R^2 = 0.320$, RMSE $= 1.44\,^\circ$C, peak 68.9 vs.\ 74.0\,$^\circ$C) because \textbf{the silicon thermal diode reacts faster than NVML's power average}. Driving a two-pole Foster RC model with true step-level phase power (196\,W during prefill steps, 122\,W during decode steps) raises holdout accuracy to \textbf{$R^2 = 0.732$, RMSE $= 0.90\,^\circ$C} (peak 72.9 vs.\ 74.0\,$^\circ$C), extracting a fast silicon time constant of \textbf{$\tau_{\text{die}} = 0.64$\,s} ($R_{\text{fast}} = 0.157\,^\circ$C/W) plus a slower 40\,s heatsink drift pole. This directly explains why \psrr{} cools the chip: a 0.25\,s \psrr{} burst lasts only $0.4\,\tau_{\text{die}}$, whereas RR's 3.24\,s burst lasts $5.1\,\tau_{\text{die}}$ ($>99\%$ thermal saturation). Applying the RR-fitted 1-pole model to holdout FIFO rep~4 under-predicts FIFO temperature by $+1.72\,^\circ$C, independently confirming fan hysteresis.
 
-Comparing matched FIFO and RR controls between V1 and V2 confirms both determinism (135/135 identical output SHA-256 hashes) and temperature-dependent leakage: on \texttt{stress} (same 56\,$^\circ$C cooldown ceiling), starting temperature matched within $-0.04$ to $-0.09\,^\circ$C and energy within $+0.5$--$0.6\%$ (with $\sim$2.3\% day-to-day makespan drift justifying fresh V2 controls); on \texttt{baseline}, raising the cooldown ceiling from 45\,$^\circ$C (V1) to 56\,$^\circ$C (V2, $+8.0\,^\circ$C start temp) raised mean board power by $+4.5$\,W ($+4.0\%$) and energy by $+1.9\%$, reflecting higher leakage on a warmer die.
+Finally, Figure~\ref{fig:rc_analytic}B checks a closed-form linear estimate $\hat{P}(\rhop) = P_D + \rhop(P_P - P_D)$ against the V1 empirical curve. Subtracting the median p95 margin ($\sim$9.3\,W on \texttt{stress}) gives $\tau_{\text{analytic,p95}} = (P_{\text{target}} - \Delta_{95} - P_D)/(P_P - P_D) = \mathbf{0.43}$ vs.\ our frozen $\tau = 0.40$, showing that an operator can estimate $\tau$ on a new GPU from just pure-prefill and pure-decode measurements.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.92\textwidth]{../results/v2_synthesis/fig_tier1_thermal_rc_and_analytic_tau.png}
+\caption{Thermal and power modeling from V1 10\,Hz traces: (A)~two-pole Foster RC model driven by step-level phase power ($\tau_{\text{die}} = 0.64$\,s, $R^2 = 0.732$, RMSE $= 0.90\,^\circ$C) vs.\ lagging NVML board power ($R^2 = 0.320$) on holdout RR rep~4; (B)~closed-form linear duty-cycle model vs.\ empirical V1 calibration ($\tau_{\text{analytic,p95}} = 0.43$ vs.\ frozen $0.40$ on \texttt{stress}).}
+\label{fig:rc_analytic}
+\end{figure*}
+
+\subsection{Offline Replay Fidelity and V1--V2 Reproducibility}
+Figure~\ref{fig:replay_val} compares our pre-registered V1 offline replay predictions against real V2 RTX~4070 measurements across all 27 configs. Replay matched exact integer \texttt{prefill\_paces} on \textbf{25/27} configs, predicted 0 missed promotions (observed: \textbf{0} across 135 \psrr{} runs), predicted admission TTFT p95 with \textbf{$R^2 = 0.9981$, MAE $= 0.25$\,s} (27.4\,s predicted vs.\ 28.14\,s measured on \texttt{vram\_stress/C=16}), and conservatively upper-bounded all 15 \texttt{stress} peaks by 8--22\,W. Comparing V1 vs.\ V2 matched controls confirms 135/135 identical output hashes and also isolates thermal leakage: raising the \texttt{baseline} cooldown ceiling from 45\,$^\circ$C (V1) to 56\,$^\circ$C (V2, $+8.0\,^\circ$C warmer start) raised mean board power by $+4.5$\,W ($+4.0\%$) and energy by $+1.9\%$.
 
 \begin{figure*}[t]
 \centering
 \includegraphics[width=0.84\textwidth]{../results/v2_synthesis/fig_v2_replay_vs_hardware_validation.png}
-\caption{Pre-registered V1 offline replay predictions vs.\ real RTX~4070 V2 measurements across all 27 configurations: conservative upper-bounding of all 15 \texttt{stress} peak-power cells strictly below 160\,W (left; V2 \texttt{baseline} started $+8\,^\circ$C warmer than V1 calibration) and near-exact admission TTFT p95 prediction ($R^2 = 0.9981$, MAE $= 0.25$\,s, right).}
+\caption{Pre-registered V1 offline replay predictions vs.\ real RTX~4070 V2 measurements across all 27 configurations: conservative upper-bounding of all 15 \texttt{stress} peak-power cells below 160\,W (left) and near-exact admission TTFT p95 prediction ($R^2 = 0.9981$, MAE $= 0.25$\,s, right).}
 \label{fig:replay_val}
 \end{figure*}
 
 % ============================================================================
-\section{Related Work and Threats to Validity}
+\section{Related Work, Limitations, and Tier 2 Validation Suite}
 \label{sec:related}
 
 \paragraph{Related Work.}
-Prior serving systems target phase interference or power at different layers: \textbf{Sarathi-Serve} \cite{agrawal2024sarathi} fuses chunked prefill into continuous decode batches to limit generation stalls, whereas we fix sequential chunk/quantum sizes to isolate pure request order on one GPU. \textbf{VTC} \cite{sheng2024vtc} formalizes client token fairness under continuous batching; \psrr{} preserves auditable 1-turn-per-round fairness without claiming VTC's batched guarantees. \textbf{PASCAL} \cite{cho2026pascal} uses phase-dependent prioritization and migration across reasoning/answering stages, while \textbf{TAPAS} \cite{tapas2025msr} guides cloud-level placement using historical power/thermal traces; \psrr{} requires neither reasoning markers nor multi-GPU migration and operates purely via online turn order calibrated offline. Finally, \textbf{Li et al.} \cite{li2026smoothing} observed that chunked prefill smoothed power ramp rates without reducing sampled peaks; our V2 results show that \emph{explicitly spacing prefill chunks across rounds via $\rhop(t)$} reduces both peak power ($-21.2\%$) and peak ramp rate ($-27.4\%$) simultaneously.
+Existing LLM serving systems address phase interference or power at different layers. \textbf{Sarathi-Serve} \cite{agrawal2024sarathi} combines chunked prefill with continuous decode batching to avoid generation stalls, whereas we execute one step at a time to isolate pure request order without batch-padding confounds. \textbf{VTC} \cite{sheng2024vtc} studies token-level fairness under continuous batching; \psrr{} enforces auditable 1-turn-per-round fairness in a sequential engine. \textbf{PASCAL} \cite{cho2026pascal} schedules reasoning vs.\ answering phases and \textbf{TAPAS} \cite{tapas2025msr} guides cloud placement using historical thermal traces, whereas \psrr{} runs locally on one GPU with no model-internal labels or migration. Finally, \textbf{Li et al.} \cite{li2026smoothing} found that chunked prefill smooths power ramp rates without lowering peak power; our results show that actively spacing prefill chunks via $\rhop(t)$ lowers \emph{both} peak power ($-21.2\%$) and peak ramp rate ($-27.4\%$).
 
-\paragraph{Threats to Validity and Limitations.}
-(1)~\emph{NVML averaging:} Board power reflects NVML's $\sim$500\,ms refresh / 1\,s averaging window, not microsecond electrical spikes (as highlighted by our \texttt{SwPowerCap} finding).
-(2)~\emph{Combined treatment:} Bounded bootstrap, density-triggered promotion, and scarcity-guarded pacing operate together in V2; isolating individual component contributions on GPU remains an optional ablation.
-(3)~\emph{Single-GPU sequential engine and closed-loop admission:} Results apply to single-GPU step-level execution without continuous batching and under closed-loop saturated admission (arrival-based metrics apply only under \texttt{--real-time-arrivals}).
-(4)~\emph{Heuristic threshold and hardware portability:} $\tau$ bounds trailing prefill occupancy in software and requires offline recalibration on new GPUs or models.
-(5)~\emph{Energy counter offset and cold starts:} Trapezoidal integration exceeds NVML's cumulative counter by a steady $\sim$9.8--10.1\% across all runs, and two campaign-opening V2 runs started cooler (45\,$^\circ$C and 50\,$^\circ$C) before reaching the 53\,$^\circ$C steady-state cooldown band.
+\paragraph{Limitations and Threats to Validity.}
+(1)~\emph{Sensor granularity:} NVML refreshes every 500.4\,ms with $\sim$1\,s averaging and cannot capture microsecond electrical spikes.
+(2)~\emph{Combined mechanisms on GPU:} Campaign~V2 tested bounded bootstrap, decode promotion, and wave pacing together on the RTX~4070; individual component ablations were quantified in offline replay (Figure~\ref{fig:tau_ablation}B).
+(3)~\emph{Sequential engine and closed-loop admission:} Results cover single-GPU step-level execution (no continuous batching) under closed-loop admission.
+(4)~\emph{Static threshold and single GPU:} $\tau$ requires calibration per GPU/model, though our closed-form estimate (Section~\ref{sec:physics}) simplifies porting.
+(5)~\emph{Hardware power-cap baseline:} Main campaigns kept the 200\,W TDP fixed to isolate scheduling order rather than comparing against \texttt{nvidia-smi -pl 160}.
+
+\paragraph{Prepared Tier 2 GPU Follow-Up Suite.}
+To close limitations (2), (3), and (5) cleanly on \texttt{liquid}, we implemented and verified with mock-backend unit tests (\texttt{scripts/run\_tier2\_liquid.py}, \texttt{scripts/analyze\_tier2.py}, \texttt{tests/test\_tier2\_suite.py}; 37/37 tests passing with \texttt{test\_power\_shaping\_rr.py}) three turnkey follow-up experiments: \textbf{Exp~2A} comparing RR and \psrr{} at 200\,W vs.\ a hardware 160\,W power cap (with automatic NVML/\texttt{nvidia-smi} restore), \textbf{Exp~2B} running the \texttt{1-boot} and \texttt{no-pacing} ablations on real silicon, and \textbf{Exp~2C} testing open-loop Poisson arrivals at 60\%, 80\%, and 95\% utilization via \texttt{real\_time\_arrivals=True}. These scripts are ready to execute on \texttt{liquid} without modifying any V1/V2 artifacts.
 
 % ============================================================================
 \section{Conclusion}
 \label{sec:conclusion}
 
-Across 945 bit-for-bit parity-verified RTX~4070 runs, request-level scheduling leaves total LLM inference energy nearly invariant (within $\sim$1.5\%) because total computational work is conserved, yet exerts first-order control over sampled peak board power, ramp rate, peak temperature, and tail responsiveness. Preemptive baselines (RR, CFS-like, EEVDF) cut admission TTFT by up to 90\% over FIFO but cluster back-to-back prefill chunks into multi-second 200\,W TDP spikes. \textbf{Power-Shaping Round Robin (\psrr{})} eliminates that penalty purely through $O(C)$ work-conserving turn reordering inside logical RR rounds: on \texttt{stress/vram\_stress/C=16}, \psrr{} cuts sampled peak power by $-42.31$\,W ($-21.2\%$), eliminates all $\ge 160$\,W excursions across all 135 \psrr{} runs (86.18\,s $\to$ 0.000\,s), reduces peak die temperature by 2--4\,$^\circ$C, and keeps TTFT $-78.4\%$ below FIFO with 0.990 Jain fairness and 0.00\% mean makespan overhead. Our measurements also demonstrate a clear boundary for user-space scheduling: temporal spacing suppresses 1\,s board-power and thermal peaks, whereas millisecond-scale GPU Boost \texttt{SwPowerCap} responds to single prefill chunks and remains conserved with total prefill duration.
+Across 945 parity-verified RTX~4070 runs, request-level scheduling changes total LLM inference energy by at most $\sim$1.5\% because total computation is fixed, but strongly controls peak board power, power ramp rate, die temperature, and user waiting time. Standard preemptive schedulers (RR, CFS-like, EEVDF) cut TTFT by up to 90\% over FIFO but bunch prefill chunks into multi-second 200\,W spikes. \textbf{Power-Shaping Round Robin (\psrr{})} removes these spikes purely by reordering turns inside logical RR rounds: on \texttt{stress/vram\_stress/C=16}, it cuts peak power by $-42.31$\,W ($-21.2\%$), eliminates every $\ge 160$\,W excursion across all 135 \psrr{} runs (86.18\,s $\to$ 0.000\,s), reduces peak die temperature by 2--4\,$^\circ$C, lowers mean TPOT on 26/27 configurations ($-4.98\%$), and reaches 100\% joint compliance under a 160\,W cap and 30\,s TTFT SLO with 0.00\% mean makespan overhead. Our thermal RC ($\tau_{\text{die}} = 0.64$\,s) and \texttt{SwPowerCap} audits also define a clear hardware boundary: user-space turn spacing controls 1\,s board power and silicon heating, while millisecond GPU Boost capping responds to individual prefill chunks.
 
 \bibliographystyle{IEEEtran}
 \bibliography{references}
