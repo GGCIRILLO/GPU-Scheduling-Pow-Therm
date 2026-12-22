@@ -1,0 +1,11 @@
+tier2_experiment,repetition,n_runs,unique_hashes,parity_ok
+2b_ablation,0,4,1,True
+2b_ablation,1,4,1,True
+2b_ablation,2,4,1,True
+2b_ablation,3,4,1,True
+2b_ablation,4,4,1,True
+2c_poisson,0,6,1,True
+2c_poisson,1,6,1,True
+2c_poisson,2,6,1,True
+2c_poisson,3,6,1,True
+2c_poisson,4,6,1,True
