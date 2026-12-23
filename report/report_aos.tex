@@ -50,7 +50,7 @@ Power, Thermal, and Latency Analysis and Power-Shaping Round Robin}
 \toprule
 \textbf{Last and first name} & \textbf{Person code} & \textbf{Email address}\\
 \midrule
-Cirillo Luigi & [INSERT PERSON CODE] & \texttt{luigicirillo23@gmail.com} \\
+Cirillo Luigi & 11171946 & \texttt{luigicirillo23@gmail.com} \\
 \bottomrule
 \end{tabular}
 \end{center}
@@ -67,7 +67,7 @@ Cirillo Luigi & [INSERT PERSON CODE] & \texttt{luigicirillo23@gmail.com} \\
 \item \textbf{Links to the project source code:}
   \begin{itemize}
     \item Public GitHub repository: \url{https://github.com/GGCIRILLO/GPU-Scheduling-Pow-Therm}
-    \item Key milestones on \texttt{main}: V2 documentation and synthesis (\texttt{afa4c98}), ES report and defense slides (\texttt{19a7eec}), plus the companion two-column report (\texttt{report/report.pdf}) and presentation (\texttt{slides/slides.pdf}).
+    \item Key milestones on \texttt{main}: V2 documentation and synthesis (\texttt{afa4c98}), ES report and slides (\texttt{19a7eec}), Tier~1 analyses and synced reports (\texttt{c742f6b}), and Tier~2 real-GPU validation (\texttt{a6d08c1}), plus the companion two-column report (\texttt{report/report.pdf}) and presentation (\texttt{slides/slides.pdf}).
   \end{itemize}
 \end{itemize}
 
@@ -79,7 +79,7 @@ Cirillo Luigi & [INSERT PERSON CODE] & \texttt{luigicirillo23@gmail.com} \\
 \paragraph{What the project is about.}
 When a single local or edge GPU serves multiple Large Language Model (LLM) requests at the same time, every request goes through two very different hardware phases. During \emph{prefill}, the GPU reads the entire input prompt in parallel using heavy matrix multiplications; this phase is compute-bound and drives an NVIDIA GeForce RTX~4070 toward its 200\,W Thermal Design Power (TDP) limit. During \emph{decode}, the GPU generates one output token at a time while reading model weights and the stored Key-Value (\emph{KV}) cache from memory; this phase is memory-bandwidth-bound and runs around 115--125\,W.
 
-When we use deterministic greedy decoding on a fixed set of prompts, every request-level scheduler performs the exact same floating-point operations and produces the exact same output text. However, changing the order in which requests take turns on the GPU changes how many KV caches stay alive in VRAM at once, how closely high-power prefill steps cluster together in time, how hot the GPU die becomes, and how long users wait for their first word (Time to First Token, TTFT) and subsequent words (Time Per Output Token, TPOT). This project studies four research questions across \textbf{945 real RTX~4070 runs}:
+When we use deterministic greedy decoding on a fixed set of prompts, every request-level scheduler performs the exact same floating-point operations and produces the exact same output text. However, changing the order in which requests take turns on the GPU changes how many KV caches stay alive in VRAM at once, how closely high-power prefill steps cluster together in time, how hot the GPU die becomes, and how long users wait for their first word (Time to First Token, TTFT) and subsequent words (Time Per Output Token, TPOT). This project studies four research questions across \textbf{995 real RTX~4070 runs}:
 \begin{enumerate}
   \item \textbf{RQ1 (Energy):} Does request scheduling change total GPU energy (J) or energy per token (J/tok) when total work is conserved?
   \item \textbf{RQ2 (Power \& Temperature):} Does step order change mean power, peak power, power ramp rate, or peak chip temperature?
@@ -87,7 +87,7 @@ When we use deterministic greedy decoding on a fixed set of prompts, every reque
   \item \textbf{RQ4 (Latency \& Fairness):} What is the practical trade-off between peak GPU power, TTFT, TPOT, and Jain's fairness index?
 \end{enumerate}
 
-In \textbf{Campaign~V1 (540 runs)}, we evaluated four classic operating-system scheduling policies---FIFO, Round Robin (RR), CFS-like, and EEVDF---and discovered that total energy barely changes ($\pm 1.5\%$), while preemptive policies slash TTFT by 66--90\% at the cost of severe 200\,W peak-power spikes ($+55.7$\,W over FIFO) caused by back-to-back prefill bursts. Based on that diagnosis, we designed \textbf{Power-Shaping Round Robin (\psrr{})}, a pure user-space turn-ordering scheduler calibrated offline from V1 traces, and validated it in \textbf{Campaign~V2 (405 runs)} alongside statistical, thermal RC, and power-constrained SLO analyses.
+In \textbf{Campaign~V1 (540 runs)}, we evaluated four classic operating-system scheduling policies---FIFO, Round Robin (RR), CFS-like, and EEVDF---and discovered that total energy barely changes ($\pm 1.5\%$), while preemptive policies slash TTFT by 66--90\% at the cost of severe 200\,W peak-power spikes ($+55.7$\,W over FIFO) caused by back-to-back prefill bursts. Based on that diagnosis, we designed \textbf{Power-Shaping Round Robin (\psrr{})}, a pure user-space turn-ordering scheduler calibrated offline from V1 traces, and validated it in \textbf{Campaign~V2 (405 runs)} and \textbf{Tier~2 real-hardware ablations and open-loop Poisson tests (50 runs)}.
 
 \paragraph{Why it is important for the AOS course.}
 Although our schedulers run in user space inside an LLM dispatcher rather than inside the Linux kernel or the GPU hardware warp scheduler, they directly implement and stress-test core Advanced Operating Systems concepts on a modern accelerator:
@@ -159,7 +159,7 @@ All experimental claims below are synchronized verbatim with our companion two-c
 
 \paragraph{Deliverables and repository artifacts.}
 \begin{itemize}
-  \item \textbf{945 verified GPU runs on NVIDIA GeForce RTX~4070} (\texttt{liquid}, Ada Lovelace \texttt{sm\_89}, 12\,GB GDDR6X, 504.2\,GB/s, 36\,MB L2, 200\,W TDP, driver \texttt{580.196.07}, CUDA~13.2, PyTorch~\texttt{2.15.0+cu132}): 540 runs in Campaign~V1 (\texttt{results/summary/}) and 405 runs in Campaign~V2 (\texttt{results/summary\_ps\_rr/}), with \textbf{135/135} bit-for-bit greedy SHA-256 parity verified within V1, within V2, and across V1--V2.
+  \item \textbf{995 verified GPU runs on NVIDIA GeForce RTX~4070} (\texttt{liquid}, Ada Lovelace \texttt{sm\_89}, 12\,GB GDDR6X, 504.2\,GB/s, 36\,MB L2, 200\,W TDP, driver \texttt{580.196.07}, CUDA~13.2, PyTorch~\texttt{2.15.0+cu132}): 540 runs in Campaign~V1 (\texttt{results/summary/}), 405 runs in Campaign~V2 (\texttt{results/summary\_ps\_rr/}), and 50 runs in Tier~2 validation (\texttt{results/summary\_tier2/}), with \textbf{100\%} bit-for-bit greedy SHA-256 parity verified within and across all three campaigns.
   \item \textbf{Automated test suite:} 151 passing tests across engine parity, KV-cache accounting, all five schedulers, telemetry, and the prepared Tier~2 GPU follow-up suite (\texttt{tests/test\_tier2\_suite.py}).
   \item \textbf{Calibration, replay, and Tier~1 synthesis artifacts:} calibration and replay summaries under \texttt{results/calibration\_ps\_rr/} and \texttt{results/v2\_synthesis/}, design notes in \texttt{docs/}, two synced reports (\texttt{report/report.pdf} and \texttt{report/report\_aos.pdf}), 14-slide Beamer deck (\texttt{slides/slides.pdf}), and defense Q\&A guide (\texttt{slides/defense\_qa.md}).
 \end{itemize}
@@ -338,7 +338,15 @@ Three physical insights came out of auditing the raw telemetry traces:
   \item \textbf{Silicon die thermal RC model and analytical $\tau$ (Figure~\ref{fig:aos_rc}):} Fitting a two-pole Foster thermal RC model driven by true step-level phase power (196\,W prefill, 122\,W decode) on V1 \texttt{stress/vram\_stress/C=16} RR reps 0--3 predicts holdout rep~4 die temperature with \textbf{$R^2 = 0.732$, RMSE $= 0.90\,^\circ$C} (fast silicon time constant \textbf{$\tau_{\text{die}} = 0.64$\,s}, slow 40\,s heatsink pole), far outperforming lagging NVML board power ($R^2 = 0.320$, RMSE $= 1.44\,^\circ$C). This proves the silicon thermal diode reacts faster than NVML's 1\,s power average and explains why 0.25\,s \psrr{} bursts ($\sim 0.4\,\tau_{\text{die}}$) avoid the thermal saturation hit by 3.24\,s RR bursts ($\sim 5.1\,\tau_{\text{die}}$). Applying the RR-fitted 1-pole model to holdout FIFO rep~4 under-predicts FIFO by $+1.72\,^\circ$C, confirming fan hysteresis. A simple linear formula gives $\tau_{\text{analytic,p95}} = 0.43$ on \texttt{stress} vs.\ our frozen $\tau = 0.40$.
 \end{enumerate}
 
-Finally, Figure~\ref{fig:aos_replay} validates pre-registered V1 offline replay against real V2 RTX~4070 runs across all 27 configs: exact \texttt{prefill\_paces} on \textbf{25/27} configs, 0 missed promotions predicted and observed across 135 runs, admission TTFT p95 \textbf{$R^2 = 0.9981$, MAE $= 0.25$\,s}, and conservative 8--22\,W upper bounds on all 15 \texttt{stress} peaks. Compared to related serving systems---Sarathi-Serve \cite{agrawal2024sarathi}, VTC \cite{sheng2024vtc}, PASCAL \cite{cho2026pascal}, TAPAS \cite{tapas2025msr}, and Li et al.\ \cite{li2026smoothing}---\psrr{} isolates pure user-space turn ordering on a single GPU and lowers both peak power ($-21.2\%$) and peak ramp rate ($-27.4\%$). To address our main remaining experimental limitations (hardware power-cap baseline, real-GPU mechanism ablations, and open-loop arrivals), we also implemented and mock-tested a turnkey Tier~2 validation suite (\texttt{scripts/run\_tier2\_liquid.py}, \texttt{scripts/analyze\_tier2.py}) ready to run on \texttt{liquid}.
+Finally, Figure~\ref{fig:aos_replay} validates pre-registered V1 offline replay against real V2 RTX~4070 runs across all 27 configs: exact \texttt{prefill\_paces} on \textbf{25/27} configs, 0 missed promotions predicted and observed across 135 runs, admission TTFT p95 \textbf{$R^2 = 0.9981$, MAE $= 0.25$\,s}, and conservative 8--22\,W upper bounds on all 15 \texttt{stress} peaks. Compared to related serving systems---Sarathi-Serve \cite{agrawal2024sarathi}, VTC \cite{sheng2024vtc}, PASCAL \cite{cho2026pascal}, TAPAS \cite{tapas2025msr}, and Li et al.\ \cite{li2026smoothing}---\psrr{} isolates pure user-space turn ordering on a single GPU and lowers both peak power ($-21.2\%$ to $-22.3\%$) and peak ramp rate ($-27.4\%$).
+
+\paragraph{Tier 2 real-GPU validation: mechanism ablation and open-loop Poisson arrivals (50 runs).}
+To close two key threats to validity on real silicon, we ran 50 additional final RTX~4070 experiments (\texttt{results/summary\_tier2/}, 56\,$^\circ$C cooldown, randomized order, $n=5$ reps, 10/10 parity matching V2 hashes bit-for-bit; Figure~\ref{fig:aos_tier2}):
+\begin{itemize}
+  \item \textbf{Exp 2B --- Real-GPU mechanism ablation (20 runs, \texttt{stress/vram\_stress/C=16}):} Every component of \psrr{} lowers measured peak power significantly: RR baseline peaks at \textbf{199.69\,W} (3,277\,ms burst, 5.50\,s $\ge 160$\,W, 73.0\,$^\circ$C); adding 1-decoder promotion alone (\texttt{ps\_rr\_1boot}) drops peak to \textbf{179.10\,W} ($-20.59$\,W, $p<10^{-6}$, 792\,ms burst vs.\ 782\,ms replay) but still spends 7.39\,s $\ge 160$\,W (73.2\,$^\circ$C); adding bounded bootstrap ($B=4$, \texttt{ps\_rr\_nopace}) drops peak by another $-7.73$\,W to \textbf{171.37\,W} ($p<10^{-4}$, 2.06\,s $\ge 160$\,W) while leaving a \textbf{677.2\,ms} Wave-2 burst (matching replay's 677.1\,ms within 0.1\,ms), 73.6\,$^\circ$C peak temp, and 30.72\,s TTFT; adding scarcity-guarded wave pacing (\texttt{ps\_rr\_full}) drops peak by a further $-16.13$\,W to \textbf{155.24\,W} ($p<10^{-4}$; \textbf{$-44.46$\,W / $-22.26\%$ vs.\ RR}, $p<10^{-6}$), cuts the burst to \textbf{255.1\,ms}, eliminates all $\ge 160$\,W dwell (\textbf{0.000\,s}), cools the chip by $-2.0\,^\circ$C vs.\ \texttt{nopace} ($71.6\,^\circ$C, $p=0.0032$), and cuts TTFT by $-1.85$\,s ($28.87$\,s, $p<10^{-6}$) and TPOT by $-6.62\%$ vs.\ RR ($p<10^{-4}$). \texttt{SwPowerCap} remained identical across all four variants (6.21, 6.61, 6.41, 6.21\,s; full vs.\ RR $p=0.999$).
+  \item \textbf{Exp 2C --- Open-loop bursty Poisson arrivals (30 runs, \texttt{stress/homogeneous}):} Running \texttt{real\_time\_arrivals=True} at 60\%, 80\%, and 95\% utilization ($\lambda = 0.141, 0.188, 0.224$\,req/s), staggered arrivals keep both policies flat at \textbf{123--127\,W} peak power ($p>0.14$). \psrr{} shows zero instability or idle-gap overhead: makespan is $-0.05\%$ to $-0.30\%$ faster than RR, energy matches within $\pm 0.2\%$, \textbf{mean TPOT is 3.4--7.1\% faster} ($-3.96\%$, $p=0.035$ at 60\%; $-7.07\%$, $p=0.0057$ at 80\%; $-3.42\%$ at 95\%), Jain fairness is higher at all three rates ($+0.84\%$ to $+1.31\%$), and TTFT p95 differs by only $+0.35$--$0.75$\,s.
+  \item \textbf{Remaining limitations:} NVML's 500.4\,ms refresh cannot resolve microsecond spikes, our engine executes sequentially without continuous batching, $\tau$ requires per-GPU/model calibration, and our implemented hardware power-cap comparison (\texttt{scripts/run\_tier2\_liquid.py --exp 2a}, \texttt{nvidia-smi -pl 160}) requires root privileges unavailable on the shared university server \texttt{liquid}.
+\end{itemize}
 
 \begin{figure}[htbp]
 \centering
@@ -354,6 +362,13 @@ Finally, Figure~\ref{fig:aos_replay} validates pre-registered V1 offline replay 
 \label{fig:aos_replay}
 \end{figure}
 
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.96\textwidth]{../results/v2_synthesis/fig_tier2_ablation_and_poisson.png}
+\caption{Tier~2 real RTX~4070 validation (50 runs, 100\% parity with V2): (A)~Exp~2B causal ablation ladder on \texttt{stress/vram\_stress/C=16} ($n=5$); (B)~Exp~2C open-loop Poisson arrival sweep on \texttt{stress/homogeneous} ($n=5$).}
+\label{fig:aos_tier2}
+\end{figure}
+
 \FloatBarrier
 \subsection{Learning outcomes}
 \label{sec:learning}
@@ -361,7 +376,7 @@ Finally, Figure~\ref{fig:aos_replay} validates pre-registered V1 offline replay 
 \begin{itemize}
   \item \textbf{Core technical lessons:} The biggest lesson from this project was seeing how classic operating-system scheduling rules interact with real physical hardware. On paper, Round Robin, CFS, and EEVDF look purely like fairness and latency algorithms; on a real GPU running LLMs, their turn order directly controls a 42\,W swing in peak board power and a 2--4\,$^\circ$C swing in die temperature. Equally important was learning to trust raw hardware telemetry critically: investigating why \texttt{SwPowerCap} did not drop and why NVML power lagged behind die temperature taught me far more about real GPU power management than if every initial hypothesis had simply succeeded.
   \item \textbf{Experimental discipline:} Designing append-only logging, verifying 100\% bit-for-bit greedy parity before trusting timing numbers, randomizing policy order with thermal cooldowns, and freezing \psrr{} parameters offline before running V2 on hardware showed me how to run reproducible systems experiments without accidental overfitting.
-  \item \textbf{Questions remaining open:} Three concrete questions remain for future work: (1)~how \psrr{} compares head-to-head against a hardware power cap (\texttt{nvidia-smi -pl 160}) on makespan and TTFT (ready to test with our Tier~2A script); (2)~how the same prefill-density rule transfers into a continuous-batching engine like vLLM or Sarathi-Serve; and (3)~how well the analytical $\tau$ estimate generalizes to datacenter GPUs such as an L4, A100, or H100.
+  \item \textbf{Questions remaining open:} Three concrete questions remain for future work: (1)~how \psrr{} compares head-to-head against a hardware power cap (\texttt{nvidia-smi -pl 160}), which is already implemented in \texttt{scripts/run\_tier2\_liquid.py --exp 2a} but requires root privileges not granted on \texttt{liquid}; (2)~how the same prefill-density rule transfers into a continuous-batching engine like vLLM or Sarathi-Serve; and (3)~how well the analytical $\tau$ estimate generalizes to datacenter GPUs such as an L4, A100, or H100.
   \item \textbf{Everyday usefulness and tools learned:} I will carry this habit of measuring end-to-end hardware behavior, isolating confounds, and building fast offline simulators before running costly hardware sweeps into future systems and ML engineering roles. Technically, I learned to use low-level PyTorch KV-cache APIs (\texttt{DynamicCache}, \texttt{torch.cuda.synchronize}), NVIDIA NVML (\texttt{nvidia-ml-py}) telemetry and throttle bitmasks, automated testing with \texttt{pytest}, statistical and ODE modeling with \texttt{scipy}/\texttt{pandas}/\texttt{matplotlib}, disciplined Git workflows, and LaTeX/Beamer for synchronized technical reporting.
 \end{itemize}
 
@@ -389,11 +404,11 @@ Six real engineering and scientific problems arose during development (most of t
   \item \textbf{Decoder shortage and Wave-2 prefill bursts at $C=16$:} Testing a simple 1-decoder version of \psrr{} in offline replay on \texttt{vram\_stress/C=16} exposed two unexpected edge cases: 1 decoder could not cool 15 prefillers (782\,ms burst, 82 missed promotions), and when Wave~2 arrived at $t \approx 140$\,s, existing decoders sitting at the front of the queue were spent before prefill started (677\,ms burst). Designing bounded bootstrap ($B=4$) and scarcity-guarded wave pacing solved both before touching V2 hardware.
   \item \textbf{The \texttt{SwPowerCap} paradox:} Seeing NVML \texttt{SwPowerCap} remain around 6.1--6.4\,s even when peak board power dropped by 42\,W initially looked like a measurement bug. Aligning raw 10\,Hz throttle bitmasks to step timestamps proved it was real two-timescale physics (millisecond GPU Boost capping on individual 48\,ms prefill chunks vs.\ 1\,s board-power averaging).
   \item \textbf{Cooling-fan hysteresis and V1--V2 cooldown drift:} Noticing that RR used 0.8\% less energy than FIFO/PS-RR on \texttt{vram\_stress/C=16} and that V2 \texttt{baseline} drew $+4.5$\,W more than V1 traced directly to fan hysteresis (RR's hot early spike kept its fan faster during decode) and the higher V2 \texttt{baseline} cooldown ceiling ($56\,^\circ$C vs.\ $45\,^\circ$C, raising static leakage). Running fresh matched FIFO and RR controls inside V2 protected all paired comparisons from drift.
-  \item \textbf{Deterministic greedy parity without \texttt{model.generate()}:} Writing a custom PyTorch step engine that supports arbitrary mid-generation preemption across both Qwen2 and Qwen3 required careful attention to \texttt{DynamicCache} slicing, attention masks, and position IDs; building strict SHA-256 parity tests against \texttt{model.generate()} caught subtle cache-indexing bugs early and ensured 135/135 exact parity across all 945 runs.
+  \item \textbf{Deterministic greedy parity without \texttt{model.generate()}:} Writing a custom PyTorch step engine that supports arbitrary mid-generation preemption across both Qwen2 and Qwen3 required careful attention to \texttt{DynamicCache} slicing, attention masks, and position IDs; building strict SHA-256 parity tests against \texttt{model.generate()} caught subtle cache-indexing bugs early and ensured 100\% exact parity across all 995 runs.
 \end{enumerate}
 
 % ============================================================================
-\vspace{0.8cm}
+\clearpage
 \section{Honor Pledge}
 (\textbf{This part cannot be modified and it is mandatory to sign it})
 
@@ -412,7 +427,7 @@ Group Students' signatures\\[1.0cm]
 Luigi Cirillo
 \end{flushright}
 
-\clearpage
+\vspace{0.8cm}
 \bibliographystyle{IEEEtran}
 \bibliography{references}
 

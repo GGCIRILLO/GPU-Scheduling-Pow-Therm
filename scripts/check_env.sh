@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# Environment Check & Capability Probe (T0.4)
+# Environment Check & Capability Probe
 # Inspects OS, kernel, CPU governor, RAPL, NVIDIA GPU/driver, NVML capabilities,
-# PyTorch CUDA/BF16, Transformers, and optional CUDA C++ build tools.
+# PyTorch CUDA/BF16, and Hugging Face Transformers.
 # Writes a Markdown report to docs/env_<hostname>.md and never crashes on
 # missing features or unprivileged SSH accounts.
 # ==============================================================================
@@ -70,36 +70,6 @@ if command -v nvidia-smi &> /dev/null; then
     fi
 else
     echo -e "${YELLOW}[WARNING]${NC} nvidia-smi not found (CPU-only machine)."
-fi
-
-# Optional CUDA Compiler & Host Build Tools (for optional M7 CUDA backend)
-echo ""
-echo "--- Optional CUDA / C++ Build Tools (M7) ---"
-NVCC_VER="not found"
-if command -v nvcc &> /dev/null; then
-    NVCC_VER="$(nvcc --version | grep 'release' | head -n 1 || true)"
-    echo -e "${GREEN}[OK]${NC} nvcc: ${NVCC_VER}"
-else
-    echo -e "${YELLOW}[INFO]${NC} nvcc not found (not required for primary PyTorch engine)."
-fi
-
-CXX_VER="not found"
-if command -v g++ &> /dev/null; then
-    CXX_VER="$(g++ --version | head -n 1)"
-    echo -e "${GREEN}[OK]${NC} g++: ${CXX_VER}"
-elif command -v clang++ &> /dev/null; then
-    CXX_VER="$(clang++ --version | head -n 1)"
-    echo -e "${GREEN}[OK]${NC} clang++: ${CXX_VER}"
-else
-    echo -e "${YELLOW}[INFO]${NC} No C++ compiler found."
-fi
-
-CMAKE_VER="not found"
-if command -v cmake &> /dev/null; then
-    CMAKE_VER="$(cmake --version | head -n 1)"
-    echo -e "${GREEN}[OK]${NC} cmake: ${CMAKE_VER}"
-else
-    echo -e "${YELLOW}[INFO]${NC} cmake not found."
 fi
 
 # Python, PyTorch, Transformers, and NVML Capability Probe
@@ -189,14 +159,14 @@ PYEOF
 # Print human-readable summary & write docs/env_<hostname>.md
 $PYTHON_BIN - "${REPORT_PATH}" "${HOSTNAME_VAL}" "${TIMESTAMP}" "${OS_INFO}" "${KERNEL_FULL}" \
     "${CPU_GOV}" "${RAPL_STATUS}" "${NVIDIA_SMI_OUT}" "${COMPUTE_PROCESSES}" \
-    "${NVCC_VER}" "${CXX_VER}" "${CMAKE_VER}" "${PY_PROBE_JSON}" <<'PYEOF'
+    "${PY_PROBE_JSON}" <<'PYEOF'
 import json, sys
 from pathlib import Path
 
 (
     _, report_path, host, ts, os_info, kernel_full,
     cpu_gov, rapl_status, nvidia_smi, compute_procs,
-    nvcc_ver, cxx_ver, cmake_ver, probe_raw,
+    probe_raw,
 ) = sys.argv
 
 probe = json.loads(probe_raw)
@@ -261,13 +231,10 @@ for k, v in pkgs.items():
 
 lines += [
     "",
-    "## Hugging Face & Optional C++/CUDA Toolchain",
+    "## Hugging Face Cache",
     "",
     f"- **HF cache dir:** `{hf['hf_home']}` (exists: `{hf['hf_home_exists']}`)",
     f"- **HF token set:** `{hf['hf_token_set']}` (not required for ungated Qwen2.5 / Qwen3 models)",
-    f"- **nvcc (optional M7):** `{nvcc_ver}`",
-    f"- **C++ compiler (optional M7):** `{cxx_ver}`",
-    f"- **CMake (optional M7):** `{cmake_ver}`",
     "",
 ]
 

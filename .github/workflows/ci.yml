@@ -18,5 +18,3 @@ jobs:
             torch "transformers>=4.51.0" numpy pandas scipy matplotlib pyyaml pytest
       - name: Run tests
         run: python -m pytest -q
-      - name: Configure CMake without CUDA
-        run: cmake -S . -B build -DENABLE_CUDA=OFF

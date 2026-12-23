@@ -6,16 +6,14 @@ This document records major technical and methodological decisions per `AGENTS.m
 
 ## D1 — Primary Inference Engine: Step-Level PyTorch + Pluggable Backend Interface
 
-- **Date:** 2026-12-09
-- **Decision:** Build the primary step-level LLM inference engine in Python on top of PyTorch and Hugging Face Transformers (bypassing `model.generate()`), placed behind an abstract `engine/backend.py::InferenceBackend` interface. Defer custom CUDA C++ inference kernels (RMSNorm, matvec, KV-cache attention) to optional Milestone M7 behind the same interface.
+- **Date:** 2026-12-09 (updated 2026-12-23: dropped optional custom CUDA C++ backend)
+- **Decision:** Build the step-level LLM inference engine in Python on top of PyTorch and Hugging Face Transformers (bypassing `model.generate()`), placed behind an abstract `engine/backend.py::InferenceBackend` interface alongside a deterministic `MockInferenceBackend` for fast CPU/CI tests.
 - **Rationale:**
   - Directly aligns with the approved course proposal (Embedded Systems + Advanced Operating Systems).
-  - Unblocks M2–M6 end-to-end experimentation on the RTX 4070 without risking schedule slip in low-level kernel bring-up.
-  - Preserves exact numerical parity against standard `model.generate()` and allows apples-to-apples comparison if a custom CUDA C++ backend is added later in M7.
+  - Preserves exact bit-for-bit numerical parity against standard `model.generate()` and already saturates the RTX 4070's 200 W TDP ceiling during prefill without requiring a multi-week custom CUDA C++ model rewrite.
 - **Consequences:**
-  - Request state, KV-cache lifecycle management, scheduling policies (`FIFO`, `RR`, `CFS`, `EEVDF`), and dispatcher run in Python.
+  - Request state, KV-cache lifecycle management, scheduling policies (`FIFO`, `RR`, `PS-RR`, `CFS`, `EEVDF`), and dispatcher run in Python.
   - Every engine step (`prefill_chunk` or `decode_step`) synchronizes the GPU (`torch.cuda.synchronize()`) so step latency, TTFT, and NVML telemetry boundaries are accurate.
-  - `CMakeLists.txt` and `engine/kernels/` remain intact for optional M7 CUDA work.
 
 ---
 
@@ -51,11 +49,11 @@ This document records major technical and methodological decisions per `AGENTS.m
 
 ---
 
-## D5 — Calibration via PyTorch Synthetic Workloads (Primary) + Optional CUDA Kernels
+## D5 — Calibration via PyTorch Synthetic Workloads
 
-- **Date:** 2026-12-09
-- **Decision:** Add native PyTorch synthetic compute-bound (BF16/FP32 GEMM matmul) and memory-bound (large-buffer streaming copy/elementwise) stress workloads directly to `scripts/calibrate.py --mode pytorch`, while preserving `--mode cuda` for the optional `stress_runner` CUDA binary.
-- **Rationale:** Matches Section 6 of the proposal ("two synthetic PyTorch stress workloads (compute-bound matmul and memory-bound memory/elementwise operations) for telemetry calibration") and removes the requirement to compile CUDA binaries before running GPU calibration on the RTX 4070.
+- **Date:** 2026-12-09 (updated 2026-12-23: removed unused CUDA binary mode)
+- **Decision:** Run synthetic compute-bound (BF16/FP32 GEMM matmul) and memory-bound (large-buffer streaming copy/elementwise) stress workloads directly in PyTorch via `scripts/calibrate.py`.
+- **Rationale:** Matches Section 6 of the proposal ("two synthetic PyTorch stress workloads (compute-bound matmul and memory-bound memory/elementwise operations) for telemetry calibration") and removes any need to compile separate C++/CUDA binaries before running GPU calibration on the RTX 4070.
 
 ---
 

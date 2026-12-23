@@ -46,10 +46,7 @@
 | `pyyaml` | `6.0.4` |
 | `pytest` | `9.2.0` |
 
-## Hugging Face & Optional C++/CUDA Toolchain
+## Hugging Face Cache
 
 - **HF cache dir:** `/home/lcirillo/.cache/huggingface` (exists: `False`)
 - **HF token set:** `False` (not required for ungated Qwen2.5 / Qwen3 models)
-- **nvcc (optional M7):** `Cuda compilation tools, release 12.4, V12.4.131`
-- **C++ compiler (optional M7):** `g++ (Ubuntu 15.2.0-16ubuntu1) 15.2.0`
-- **CMake (optional M7):** `cmake version 4.2.3`

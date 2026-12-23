@@ -403,3 +403,27 @@ Two secondary hardware effects emerged cleanly in the V2 trajectories (`results/
 
 - **Replay vs. real RTX 4070 hardware (`results/v2_synthesis/fig_v2_replay_vs_hardware_validation.png`):** Frozen V1 offline replay matched measured V2 hardware on exact integer `prefill_paces` in **25/27** configurations, predicted **0 missed promotions** (confirmed: **0** across all 135 PS-RR runs), predicted admission TTFT p95 with **R² = 0.9981** and **MAE = 0.25 s** across all 27 configurations (`27.4 s` predicted vs. `28.14 s` measured on `stress/vram_stress/C16`), and conservatively upper-bounded measured peak power across all 15 `stress` cells by **8–22 W** (`165.9 W` projected vs. `157.3 W` measured on `vram_stress/C16`).
 - **V1 vs. V2 controls:** On `stress` (identical `56 °C` cooldown ceiling), V1 and V2 FIFO/RR controls matched within `−0.04 to −0.09 °C` starting temperature, `−1.2% to −1.5%` peak power, and `+0.5% to +0.6%` energy (with ~2.3% day-to-day makespan drift, underscoring why fresh matched controls in V2 were necessary). On `baseline`, raising the cooldown ceiling from `45 °C` (V1) to `56 °C` (V2, `start_temp_c +8.0 °C`) increased mean board power by `+4.5 W` (`+4.0%`) and total energy by `+1.8–1.9%`, directly reflecting temperature-dependent static leakage on Ada Lovelace.
+
+---
+
+## 19. Tier 2 Real-GPU Validation (50 Final Runs)
+
+To test the individual mechanisms of PS-RR on real silicon and evaluate open-loop traffic beyond closed-loop saturation, we executed **50 additional final RTX 4070 runs** (`scripts/run_tier2_liquid.py`, `results/summary_tier2/`, `results/v2_synthesis/fig_tier2_ablation_and_poisson.png`, commit `a6d08c1`, 56 °C cooldown, randomized order, `n = 5` reps). All **10/10** repetition parity checks passed and matched V2 `output_parity_sha256` hashes bit-for-bit (`e7f5ba551866aa3e` on `stress/vram_stress/C=16`, `bf35918353c3a971` on `stress/homogeneous`), bringing the complete verified RTX 4070 dataset to **995 runs**.
+
+### 19.1 Exp 2B — Real-GPU Mechanism Ablation (`stress / vram_stress / C=16`, 20 runs)
+
+| Variant (`n = 5`) | Peak Power (W) | ΔPeak vs. Prev (Paired `t` `p`) | Max Burst (ms) | Dwell ≥ 160 W (s) | Peak Temp (°C) | TTFT p95 (s) | `SwPowerCap` (s) |
+| :--- | ---: | :--- | ---: | ---: | ---: | ---: | ---: |
+| **RR (Baseline)** | 199.69 | — | 3,277.3 | 5.50 | 73.0 | 12.84 | 6.21 |
+| **PS-RR (`1-boot`, no pace)** | 179.10 | **−20.59 W** (`p = 2.7e-7`) | 792.2 | 7.39 | 73.2 | 25.00 | 6.61 |
+| **PS-RR (`B=4`, no pace)** | 171.37 | **−7.73 W** (`p = 9.3e-5`) | 677.2 | 2.06 | 73.6 | 30.72 | 6.41 |
+| **PS-RR (Full V2, `B=4` + pace)** | **155.24** | **−16.13 W** (`p = 8.5e-5`; **−44.46 W / −22.26% vs. RR**, `p = 9.5e-7`) | **255.1** | **0.000** | **71.6** (`−2.0 °C` vs. nopace) | **28.87** (`−1.85 s` vs. nopace) | 6.21 (`p = 0.999` vs. RR) |
+
+- Every component is causally necessary on real silicon: 1-decoder promotion still spends 7.39 s above 160 W; bounded bootstrap (`B=4`) without wave pacing leaves a 677.2 ms Wave-2 burst (matching offline replay's 677.1 ms within 0.1 ms) and spikes die temperature to 73.6 °C; adding scarcity-guarded wave pacing drops peak power to 155.24 W, eliminates all ≥ 160 W dwell, cools the die by −2.0 °C, and *improves* TTFT p95 by −1.85 s (`p = 3.0e-7`) and mean TPOT by −6.62% vs. RR (`p = 5.3e-5`).
+
+### 19.2 Exp 2C — Open-Loop Bursty Poisson Arrivals (`stress / homogeneous`, 30 runs)
+
+Under real-time open-loop exponential arrivals (`--real-time-arrivals`) at 60%, 80%, and 95% utilization (`λ = 0.141, 0.188, 0.224` req/s, 32 requests, max `C = 16`, `n = 5`):
+- **Flat safe peaks:** Staggered arrivals naturally prevent synchronized 16-request prefill storms, keeping both RR (123.1–126.9 W) and PS-RR (123.4–125.8 W) flat with zero excursions (`p > 0.14`).
+- **Faster decode and higher fairness with zero idle-gap tax:** PS-RR matches or slightly beats RR makespan (`−0.05%` to `−0.30%`), matches energy within `−0.18%` to `+0.08%`, reduces **mean TPOT by −3.96% (`p = 0.035`), −7.07% (`p = 0.0057`), and −3.42%** at 60/80/95% utilization, improves Jain throughput fairness at all three rates (`+0.84%` to `+1.31%`), and shifts TTFT p95 by only `+0.35–0.75 s`.
+- **Exp 2A (`nvidia-smi -pl 160`) status:** Implemented and mock-tested with automatic power-limit restore (`scripts/run_tier2_liquid.py --exp 2a`), but requires root privileges (`CAP_SYS_ADMIN`) unavailable on the shared university server `liquid`.

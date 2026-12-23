@@ -57,7 +57,7 @@ models:
 
 # Inference backend settings
 engine:
-  backend: "pytorch"              # "pytorch" (primary) | "mock" (pipeline test) | "cuda" (optional M7)
+  backend: "pytorch"              # "pytorch" (primary) | "mock" (pipeline test)
   device: "auto"                  # "auto" (cuda:0 if available else cpu), "cuda:0", or "cpu"
   greedy: true                    # Deterministic argmax decoding for cross-policy parity
   sync_after_step: true           # torch.cuda.synchronize() after every step for accurate timing
@@ -143,7 +143,7 @@ workload:
 
 # Calibration (PyTorch synthetic compute-bound & memory-bound workloads)
 calibration:
-  mode: "pytorch"                 # "pytorch" (primary) | "cuda" (optional stress_runner binary)
+  mode: "pytorch"                 # PyTorch synthetic compute/memory stress workloads
   duration_s: 60.0
   matmul_dim: 4096                # Square matrix dimension for compute-bound BF16 GEMM stress
   memory_buffer_mb: 512           # Buffer size (MB) for memory-bound streaming copy/elementwise stress

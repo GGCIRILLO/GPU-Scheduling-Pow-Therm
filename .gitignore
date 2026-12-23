@@ -3,39 +3,7 @@
 # Project: GPU Scheduling Power & Thermal Study (LLM Inference)
 # ==============================================================================
 
-# --- Build Outputs & CMake ---
-build/
-cmake-build-*/
-CMakeFiles/
-CMakeCache.txt
-cmake_install.cmake
-compile_commands.json
-CTestTestfile.cmake
-_deps/
-*.ninja
-.ninja_*
-Makefile
-
-# --- Compiled Objects & Binaries ---
-*.d
-*.slo
-*.lo
-*.o
-*.obj
-*.gch
-*.pch
-*.so
-*.dylib
-*.dll
-*.lai
-*.la
-*.a
-*.lib
-*.exe
-*.out
-*.app
-
-# --- CUDA / GPU Profiling Outputs & Caches ---
+# --- GPU Profiling Outputs & Caches ---
 *.nsys-rep
 *.sqlite
 *.ncu-rep
@@ -100,6 +68,3 @@ report/*.out
 slides/*.out
 !report/Makefile
 !slides/Makefile
-
-# --- Ensure .gitkeep files are always tracked ---
-!.gitkeep

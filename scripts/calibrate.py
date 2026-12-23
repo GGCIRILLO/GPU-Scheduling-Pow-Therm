@@ -1,16 +1,13 @@
 #!/usr/bin/env python3
-"""GPU calibration script (T1.6).
+"""GPU calibration script.
 
 Runs three sequential phases to characterise the GPU power and thermal envelope:
   1. Idle       — no workload, steady-state baseline
   2. Compute    — compute-bound BF16/FP32 matrix multiplications (prefill proxy)
   3. Memory     — memory-bandwidth-bound large-tensor streaming/elementwise ops (decode proxy)
 
-Supports two stress backends:
-  - ``--mode pytorch`` (default, Proposal Section 6): synthetic PyTorch kernels
-    requiring no CUDA C++ compilation; runs on CUDA if available (BF16 on Ada/Ampere+,
-    FP32 fallback) or CPU for dry-run debugging.
-  - ``--mode cuda``: optional compiled ``build/stress_runner`` binary from M1/M7.
+Uses synthetic PyTorch kernels running on CUDA if available (BF16 on Ada/Ampere+,
+FP32 fallback) or CPU for dry-run debugging.
 
 Telemetry is recorded throughout via :class:`telemetry.logger.NvmlLogger` and
 saved append-only to ``results/raw/calibration_<phase>_<timestamp>.csv``.
@@ -18,14 +15,13 @@ A Markdown summary is written to ``docs/calibration.md``.
 
 Usage::
 
-    python scripts/calibrate.py --mode pytorch --duration-s 60 --device 0 --env final
+    python scripts/calibrate.py --duration-s 60 --device 0 --env final
 """
 from __future__ import annotations
 
 import argparse
 import datetime
 import math
-import subprocess
 import sys
 import threading
 import time
@@ -138,7 +134,6 @@ def _run_phase(
     mode: str = "pytorch",
     matmul_dim: int = 4096,
     memory_buffer_mb: int = 512,
-    stress_cmd: list[str] | None = None,
 ) -> dict:
     """Run one calibration phase and return its summary dict."""
     print(f"\n{'=' * 60}")
@@ -149,27 +144,17 @@ def _run_phase(
     logger.start()
 
     t_start = time.monotonic()
-    proc: subprocess.Popen | None = None
     worker_thread: threading.Thread | None = None
     stop_event = threading.Event()
     worker_stats: dict = {}
 
     if name != "idle":
-        if mode == "pytorch":
-            worker_thread = threading.Thread(
-                target=_run_pytorch_stress,
-                args=(name, stop_event, device_id, matmul_dim, memory_buffer_mb, worker_stats),
-                daemon=True,
-            )
-            worker_thread.start()
-        elif mode == "cuda" and stress_cmd:
-            try:
-                proc = subprocess.Popen(
-                    stress_cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
-                )
-            except FileNotFoundError:
-                print(f"  [WARNING] stress_runner binary not found: {stress_cmd[0]}")
-                print("  Falling back to idle (build CUDA binary or pass --mode pytorch).")
+        worker_thread = threading.Thread(
+            target=_run_pytorch_stress,
+            args=(name, stop_event, device_id, matmul_dim, memory_buffer_mb, worker_stats),
+            daemon=True,
+        )
+        worker_thread.start()
 
     while time.monotonic() - t_start < duration_s:
         remaining = max(0.0, duration_s - (time.monotonic() - t_start))
@@ -191,13 +176,6 @@ def _run_phase(
     if worker_thread is not None:
         stop_event.set()
         worker_thread.join(timeout=15.0)
-
-    if proc is not None:
-        proc.terminate()
-        try:
-            proc.wait(timeout=5)
-        except subprocess.TimeoutExpired:
-            proc.kill()
 
     logger.stop()
     print()
@@ -330,8 +308,8 @@ def main() -> None:
     parser.add_argument(
         "--mode",
         default="pytorch",
-        choices=["pytorch", "cuda"],
-        help="Stress backend: 'pytorch' (default) or optional 'cuda' stress_runner binary",
+        choices=["pytorch"],
+        help="Stress backend: 'pytorch' (default)",
     )
     parser.add_argument(
         "--duration-s",
@@ -351,11 +329,6 @@ def main() -> None:
         type=int,
         default=512,
         help="Tensor buffer size in MB for PyTorch memory-bound stress (default 512)",
-    )
-    parser.add_argument(
-        "--binary",
-        default=str(_REPO_ROOT / "build" / "stress_runner"),
-        help="Path to the compiled CUDA stress_runner binary (when --mode cuda)",
     )
     parser.add_argument(
         "--output-dir",
@@ -407,7 +380,6 @@ def main() -> None:
             mode=args.mode,
             matmul_dim=args.matmul_dim,
             memory_buffer_mb=args.memory_buffer_mb,
-            stress_cmd=[args.binary, "compute", "--duration-s", str(int(args.duration_s))],
         )
     )
 
@@ -422,7 +394,6 @@ def main() -> None:
             mode=args.mode,
             matmul_dim=args.matmul_dim,
             memory_buffer_mb=args.memory_buffer_mb,
-            stress_cmd=[args.binary, "memory", "--duration-s", str(int(args.duration_s))],
         )
     )
 

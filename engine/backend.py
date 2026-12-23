@@ -1,9 +1,9 @@
-"""Abstract inference backend interface (M2).
+"""Abstract inference backend interface.
 
-All inference backends — the primary step-level PyTorch/HuggingFace engine,
-the deterministic mock backend for tests, and the optional CUDA C++ backend
-(M7) — implement :class:`InferenceBackend` so the scheduler, dispatcher,
-telemetry, and harness remain completely backend-agnostic.
+All inference backends — the primary step-level PyTorch/HuggingFace engine
+and the deterministic mock backend for tests — implement
+:class:`InferenceBackend` so the scheduler, dispatcher, telemetry, and harness
+remain completely backend-agnostic.
 """
 from __future__ import annotations
 
